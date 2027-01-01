@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DayLedger" />
+  <title>DayLedger — Tasks, Reminders &amp; Daily Tracking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #ebeff4;
+      --border-line: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-muted: #475569;
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --accent-soft: #ccfbf1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+      --info: #0284c7;
+    }
+
+    html.dark {
+      --bg-canvas: #080d18;
+      --bg-surface: #111827;
+      --bg-subtle: #1e293b;
+      --border-line: #273549;
+      --text-primary: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #14b8a6;
+      --accent-hover: #2dd4bf;
+      --accent-soft: #134e4a;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --success: #34d399;
+      --info: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      margin: 0;
+      padding-bottom: 76px;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (min-width: 768px) {
+      body { padding-bottom: 0; }
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-line);
+    }
+
+    .surface-subtle { background-color: var(--bg-subtle); }
+    .text-muted { color: var(--text-muted); }
+    .border-theme { border-color: var(--border-line); }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #ffffff;
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-primary:hover { background-color: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--text-primary);
+      border: 1px solid var(--border-line);
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-ghost:hover { background-color: var(--bg-subtle); }
+
+    .input-field {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      border: 1px solid var(--border-line);
+      transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .nav-tab {
+      color: var(--text-muted);
+      transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-tab.active {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .mobile-nav-tab {
+      color: var(--text-muted);
+      transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .mobile-nav-tab.active { color: var(--accent); }
+
+    .filter-tab {
+      color: var(--text-muted);
+      transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .filter-tab.active {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .progress-track {
+      background-color: var(--bg-subtle);
+      overflow: hidden;
+    }
+    .progress-fill {
+      transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .habit-cell {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .habit-cell.done {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .habit-cell:active { transform: scale(0.92); }
+
+    .toast-enter {
+      animation: slideUp 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 surface border-x-0 border-t-0">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background-color: var(--accent); color: #fff;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </div>
+        <div class="min-w-0">
+          <div class="font-display font-extrabold text-lg leading-tight tracking-tight truncate">DayLedger</div>
+          <div id="liveClock" class="text-xs text-muted tabular-nums truncate"></div>
+        </div>
+      </div>
+
+      <!-- Desktop Segmented Workspace Switcher (4 Focused Workspaces) -->
+      <nav aria-label="Primary workspaces" class="hidden md:flex items-center p-1 rounded-xl surface-subtle gap-1">
+        <button type="button" data-view="overview" class="nav-tab active px-4 py-1.5 rounded-lg text-sm font-semibold">Today</button>
+        <button type="button" data-view="tasks" class="nav-tab px-4 py-1.5 rounded-lg text-sm font-semibold">Tasks &amp; Reminders</button>
+        <button type="button" data-view="tracking" class="nav-tab px-4 py-1.5 rounded-lg text-sm font-semibold">Tracking &amp; Focus</button>
+        <button type="button" data-view="eod" class="nav-tab px-4 py-1.5 rounded-lg text-sm font-semibold">End My Day</button>
+      </nav>
+
+      <!-- Header Utility Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" id="openCmdPaletteBtn" title="Quick jump (Ctrl+K)" class="btn-ghost px-2.5 py-2 rounded-lg text-xs font-medium hidden lg:inline-flex items-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Quick jump
+        </button>
+        <button type="button" id="soundToggleBtn" title="Toggle reminder chime" class="btn-ghost p-2 rounded-lg" aria-label="Toggle reminder sound">
+          <svg id="soundOnIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="soundOffIcon" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button type="button" id="themeToggleBtn" title="Toggle dark mode" class="btn-ghost p-2 rounded-lg" aria-label="Toggle dark mode">
+          <svg id="sunIcon" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="moonIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" id="openSyncModalBtn" class="btn-ghost px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="hidden sm:inline">Sync</span>
+        </button>
+        <button type="button" id="quickEodBtn" class="btn-primary px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold">End Day</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Reminder Alert Banner -->
+  <div id="reminderBanner" class="hidden border-b border-theme" style="background-color: var(--accent-soft);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: var(--accent);"></span>
+        <div class="text-sm font-semibold truncate" id="reminderBannerText"></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" id="reminderDoneBtn" class="btn-primary px-3 py-1 rounded-md text-xs font-semibold">Mark done</button>
+        <button type="button" id="reminderSnoozeBtn" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium bg-white/70 dark:bg-black/25">Snooze 15m</button>
+        <button type="button" id="reminderSnooze1hBtn" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium bg-white/70 dark:bg-black/25">+1 hr</button>
+        <button type="button" id="reminderTomorrowBtn" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium bg-white/70 dark:bg-black/25">Tomorrow</button>
+        <button type="button" id="reminderDismissBtn" class="text-xs font-medium text-muted hover:underline px-1">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== VIEW 1: TODAY (OVERVIEW) ==================== -->
+    <section id="view-overview" class="space-y-6">
+      <!-- Greeting + Daily Execution Ring -->
+      <div class="surface rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div class="space-y-1.5">
+          <h1 id="ovGreeting" class="text-2xl sm:text-3xl font-display font-extrabold">Good evening</h1>
+          <p class="text-sm text-muted">Your live command center for tasks, timed reminders, habits, milestones, and end-of-day rollovers.</p>
+        </div>
+        <div class="flex items-center gap-4 shrink-0">
+          <div class="relative w-16 h-16 flex items-center justify-center">
+            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--bg-subtle)" stroke-width="6"></circle>
+              <circle id="ovProgressRing" cx="32" cy="32" r="26" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+            </svg>
+            <span id="ovRingPct" class="absolute text-xs font-bold tabular-nums">0%</span>
+          </div>
+          <div>
+            <div class="text-sm font-bold">Daily execution</div>
+            <div id="ovRingDetail" class="text-xs text-muted tabular-nums">0 of 0 items done</div>
+            <button type="button" id="ovNotifBtn" class="text-xs font-semibold mt-1 hover:underline" style="color: var(--accent);">Enable browser/phone alerts</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Productivity KPI Slabs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Tasks left today</div>
+          <div id="ovTasksLeft" class="text-2xl font-display font-bold mt-1 tabular-nums">0</div>
+          <div id="ovTasksMeta" class="text-xs text-muted mt-1 tabular-nums">0 overdue · 0 tomorrow</div>
+        </div>
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Completed today</div>
+          <div id="ovDoneToday" class="text-2xl font-display font-bold mt-1 tabular-nums" style="color: var(--success);">0</div>
+          <div id="ovDoneRate" class="text-xs text-muted mt-1 tabular-nums">0% of today's tasks</div>
+        </div>
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Active reminders</div>
+          <div id="ovReminders" class="text-2xl font-display font-bold mt-1 tabular-nums" style="color: var(--accent);">0</div>
+          <div id="ovNextReminder" class="text-xs text-muted mt-1 tabular-nums truncate">No upcoming alert</div>
+        </div>
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Focus &amp; streak</div>
+          <div id="ovFocusMins" class="text-2xl font-display font-bold mt-1 tabular-nums">0m</div>
+          <div id="ovStreak" class="text-xs text-muted mt-1 tabular-nums">EOD streak: 1 day</div>
+        </div>
+      </div>
+
+      <!-- Smart Quick-Add Task Slab -->
+      <form id="qcTaskForm" class="surface rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold">Quick capture</h2>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" data-quick-day="0" class="qc-day-btn px-2.5 py-1 rounded-md font-semibold btn-primary">Today</button>
+            <button type="button" data-quick-day="1" class="qc-day-btn px-2.5 py-1 rounded-md font-semibold btn-ghost">Tomorrow</button>
+            <button type="button" data-quick-day="3" class="qc-day-btn px-2.5 py-1 rounded-md font-semibold btn-ghost">+3 days</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input type="text" id="qcTaskTitle" required placeholder="Add a task or reminder (e.g., Call supplier, Finish deck, Gym)" class="input-field sm:col-span-6 px-3.5 py-2.5 rounded-lg text-sm" />
+          <input type="time" id="qcTaskTime" class="input-field sm:col-span-2 px-2.5 py-2.5 rounded-lg text-xs tabular-nums" />
+          <select id="qcTaskPrio" class="input-field sm:col-span-2 px-2.5 py-2.5 rounded-lg text-xs">
+            <option value="High">High priority</option>
+            <option value="Medium" selected>Medium priority</option>
+            <option value="Low">Low priority</option>
+          </select>
+          <button type="submit" class="btn-primary sm:col-span-2 py-2.5 rounded-lg text-sm font-semibold">Add task</button>
+        </div>
+      </form>
+
+      <!-- Two-Column Slabs: Up Next Today + 7-Day Momentum Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 surface rounded-2xl p-5 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">Up next today</h2>
+            <button type="button" data-jump="tasks" class="text-xs font-semibold hover:underline" style="color: var(--accent);">Open all tasks</button>
+          </div>
+          <div id="ovUpNextList" class="divide-y divide-[var(--border-line)]"></div>
+        </div>
+        <div class="lg:col-span-5 surface rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">7-day consistency pulse</h2>
+            <button type="button" data-jump="tracking" class="text-xs font-semibold hover:underline" style="color: var(--accent);">Open tracking</button>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="ovConsistencyChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TASKS & REMINDERS ==================== -->
+    <section id="view-tasks" class="hidden space-y-6">
+      <!-- Top Summary Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Due today</div>
+          <div id="statDueToday" class="text-2xl font-display font-bold mt-1 tabular-nums">0</div>
+          <div id="statOverdueNote" class="text-xs mt-1 text-muted">0 overdue</div>
+        </div>
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Completed today</div>
+          <div id="statDoneToday" class="text-2xl font-display font-bold mt-1 tabular-nums" style="color: var(--success);">0</div>
+          <div id="statCompletionPct" class="text-xs mt-1 text-muted tabular-nums">0% complete</div>
+        </div>
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Active reminders</div>
+          <div id="statReminders" class="text-2xl font-display font-bold mt-1 tabular-nums" style="color: var(--accent);">0</div>
+          <div class="text-xs mt-1 text-muted">Timed alerts</div>
+        </div>
+        <div class="surface rounded-xl p-4">
+          <div class="text-xs font-medium text-muted">Queued tomorrow</div>
+          <div id="statTomorrow" class="text-2xl font-display font-bold mt-1 tabular-nums">0</div>
+          <div id="statStreak" class="text-xs mt-1 text-muted tabular-nums">EOD streak: 1 day</div>
+        </div>
+      </div>
+
+      <!-- Full Task & Reminder Creator -->
+      <form id="addTaskForm" class="surface rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="text" id="taskTitleInput" required placeholder="Add a detailed task or reminder..." class="input-field flex-1 px-3.5 py-2.5 rounded-lg text-sm" />
+          <button type="submit" class="btn-primary px-5 py-2.5 rounded-lg text-sm font-semibold shrink-0">Add task</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+          <div>
+            <label for="taskDateInput" class="block text-xs text-muted mb-1">Due date</label>
+            <input type="date" id="taskDateInput" class="input-field w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums" />
+          </div>
+          <div>
+            <label for="taskTimeInput" class="block text-xs text-muted mb-1">Reminder time</label>
+            <input type="time" id="taskTimeInput" class="input-field w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums" />
+          </div>
+          <div>
+            <label for="taskPriorityInput" class="block text-xs text-muted mb-1">Priority</label>
+            <select id="taskPriorityInput" class="input-field w-full px-2.5 py-1.5 rounded-lg text-xs">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="taskCategoryInput" class="block text-xs text-muted mb-1">Category</label>
+            <select id="taskCategoryInput" class="input-field w-full px-2.5 py-1.5 rounded-lg text-xs">
+              <option value="Personal">Personal</option>
+              <option value="Work">Work</option>
+              <option value="Health">Health</option>
+              <option value="Errands">Errands</option>
+              <option value="Learning">Learning</option>
+            </select>
+          </div>
+          <div>
+            <label for="taskEstInput" class="block text-xs text-muted mb-1">Estimate</label>
+            <select id="taskEstInput" class="input-field w-full px-2.5 py-1.5 rounded-lg text-xs">
+              <option value="">None</option>
+              <option value="15m">15 mins</option>
+              <option value="30m">30 mins</option>
+              <option value="1h">1 hour</option>
+              <option value="2h">2 hours</option>
+            </select>
+          </div>
+          <div>
+            <label for="taskRecurInput" class="block text-xs text-muted mb-1">Repeat</label>
+            <select id="taskRecurInput" class="input-field w-full px-2.5 py-1.5 rounded-lg text-xs">
+              <option value="None">Does not repeat</option>
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Monthly">Monthly</option>
+            </select>
+          </div>
+        </div>
+      </form>
+
+      <!-- Filters, 3-Mode Layout Switcher & Task Container -->
+      <div class="surface rounded-2xl overflow-hidden">
+        <div class="p-4 border-b border-theme flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1 p-1 rounded-lg surface-subtle" id="taskFilterTabs">
+            <button type="button" data-filter="today" class="filter-tab active px-3 py-1 rounded-md text-xs font-semibold">Today</button>
+            <button type="button" data-filter="tomorrow" class="filter-tab px-3 py-1 rounded-md text-xs font-semibold">Tomorrow</button>
+            <button type="button" data-filter="upcoming" class="filter-tab px-3 py-1 rounded-md text-xs font-semibold">Upcoming</button>
+            <button type="button" data-filter="overdue" class="filter-tab px-3 py-1 rounded-md text-xs font-semibold">Overdue</button>
+            <button type="button" data-filter="completed" class="filter-tab px-3 py-1 rounded-md text-xs font-semibold">Completed</button>
+            <button type="button" data-filter="all" class="filter-tab px-3 py-1 rounded-md text-xs font-semibold">All</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <input type="search" id="taskSearchInput" placeholder="Search tasks..." class="input-field px-3 py-1.5 rounded-lg text-xs w-full sm:w-44" />
+            <select id="taskPriorityFilter" class="input-field px-2.5 py-1.5 rounded-lg text-xs">
+              <option value="All">All priorities</option>
+              <option value="High">High only</option>
+              <option value="Medium">Medium only</option>
+              <option value="Low">Low only</option>
+            </select>
+            <div class="inline-flex p-0.5 rounded-lg surface-subtle">
+              <button type="button" data-task-layout="list" class="task-layout-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-slate-800">List</button>
+              <button type="button" data-task-layout="board" class="task-layout-btn px-2.5 py-1 rounded-md text-xs font-semibold text-muted">Board</button>
+              <button type="button" data-task-layout="timeline" class="task-layout-btn px-2.5 py-1 rounded-md text-xs font-semibold text-muted">Timeline</button>
+            </div>
+            <button type="button" id="clearCompletedBtn" class="btn-ghost px-2.5 py-1.5 rounded-lg text-xs font-medium">Clear done</button>
+          </div>
+        </div>
+        <div id="taskListContainer" class="divide-y divide-[var(--border-line)]"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: TRACKING & FOCUS ==================== -->
+    <section id="view-tracking" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 7-Day Daily Habit Tracker -->
+        <div class="lg:col-span-7 surface rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-display font-bold">Daily habits (7-day grid)</h2>
+              <p class="text-xs text-muted">Tap any day box to build streaks and track weekly consistency.</p>
+            </div>
+            <form id="addHabitForm" class="flex items-center gap-2">
+              <input type="text" id="habitNameInput" required placeholder="New daily habit..." class="input-field px-3 py-1.5 rounded-lg text-xs w-40" />
+              <button type="submit" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold">Add</button>
+            </form>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr id="habitHeaderRow" class="text-xs text-muted border-b border-theme"></tr>
+              </thead>
+              <tbody id="habitTableBody" class="divide-y divide-[var(--border-line)]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Pro Focus Studio -->
+        <div class="lg:col-span-5 surface rounded-2xl p-5 flex flex-col justify-between space-y-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-display font-bold">Deep focus timer</h2>
+            <div class="flex items-center gap-1 surface-subtle p-1 rounded-lg text-xs">
+              <button type="button" data-pomo="25" class="pomo-preset px-2.5 py-1 rounded font-semibold bg-white dark:bg-slate-800">25m</button>
+              <button type="button" data-pomo="50" class="pomo-preset px-2.5 py-1 rounded font-semibold text-muted">50m</button>
+              <button type="button" data-pomo="15" class="pomo-preset px-2.5 py-1 rounded font-semibold text-muted">15m</button>
+              <button type="button" data-pomo="5" class="pomo-preset px-2.5 py-1 rounded font-semibold text-muted">5m</button>
+            </div>
+          </div>
+
+          <div class="text-center py-3 space-y-2">
+            <div id="pomoDisplay" class="text-5xl font-display font-extrabold tabular-nums">25:00</div>
+            <div id="pomoActiveTask" class="text-xs text-muted truncate px-2">Pick a task from Tasks tab or start a free session</div>
+          </div>
+
+          <div class="flex items-center justify-center gap-2.5">
+            <button type="button" id="pomoStartBtn" class="btn-primary px-6 py-2.5 rounded-xl text-sm font-semibold">Start focus</button>
+            <button type="button" id="pomoResetBtn" class="btn-ghost px-4 py-2.5 rounded-xl text-sm font-medium">Reset</button>
+            <button type="button" id="ambientNoiseBtn" class="btn-ghost px-3.5 py-2.5 rounded-xl text-xs font-semibold">Noise: Off</button>
+          </div>
+
+          <div class="pt-3 border-t border-theme flex items-center justify-between text-xs text-muted tabular-nums">
+            <span>Focus logged today</span>
+            <span id="focusMinutesTotal" class="font-bold text-[var(--text-primary)]">0 mins</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress & Milestone Trackers -->
+      <div class="surface rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-display font-bold">Milestone &amp; target trackers</h2>
+            <p class="text-xs text-muted">Track personal, fitness, learning, or project targets with quick +1 progress controls.</p>
+          </div>
+          <button type="button" id="toggleAddMilestoneBtn" class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold">+ Add tracker</button>
+        </div>
+
+        <form id="addMilestoneForm" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 pb-3 border-b border-theme">
+          <input type="text" id="msTitleInput" required placeholder="Tracker name (e.g., Monthly workouts, Books read)" class="input-field sm:col-span-5 px-3 py-2 rounded-lg text-xs" />
+          <input type="number" id="msTargetInput" required min="1" placeholder="Target (e.g., 20)" class="input-field sm:col-span-3 px-3 py-2 rounded-lg text-xs tabular-nums" />
+          <input type="text" id="msUnitInput" placeholder="Unit (e.g., sessions, pages)" class="input-field sm:col-span-2 px-3 py-2 rounded-lg text-xs" />
+          <button type="submit" class="btn-primary sm:col-span-2 py-2 rounded-lg text-xs font-semibold">Save tracker</button>
+        </form>
+
+        <div id="milestonesGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: END MY DAY (8:30 PM ROLLOVER) ==================== -->
+    <section id="view-eod" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-display font-bold">End-of-day review (8:30 PM ritual)</h1>
+          <p class="text-sm text-muted mt-0.5">Roll unfinished tasks to tomorrow, check today's execution scorecard, lock in tomorrow's priorities, and sync with Gemini.</p>
+        </div>
+        <button type="button" id="copyGeminiSyncBtn" class="btn-primary px-4 py-2.5 rounded-lg text-sm font-semibold inline-flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy daily sync for Gemini
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Step 1: Rollover Unfinished Tasks -->
+        <div class="lg:col-span-6 surface rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold">1. Unfinished tasks from today</h2>
+            <button type="button" id="rollAllBtn" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold">Roll all to tomorrow</button>
+          </div>
+          <div id="eodUnfinishedList" class="divide-y divide-[var(--border-line)]"></div>
+        </div>
+
+        <!-- Step 2: Daily Execution Scorecard -->
+        <div class="lg:col-span-6 surface rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold">2. Today's execution scorecard</h2>
+          <div class="grid grid-cols-3 gap-3">
+            <div class="surface-subtle rounded-xl p-3.5">
+              <div class="text-xs text-muted">Tasks done</div>
+              <div id="eodTasksDoneStat" class="text-xl font-display font-bold mt-1 tabular-nums" style="color: var(--success);">0</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3.5">
+              <div class="text-xs text-muted">Habits hit</div>
+              <div id="eodHabitsStat" class="text-xl font-display font-bold mt-1 tabular-nums" style="color: var(--accent);">0/0</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3.5">
+              <div class="text-xs text-muted">Deep focus</div>
+              <div id="eodFocusStat" class="text-xl font-display font-bold mt-1 tabular-nums">0m</div>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-theme space-y-2">
+            <div class="text-xs font-semibold text-muted">Quick-check today's habits before closing</div>
+            <div id="eodHabitQuickRow" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Plan Tomorrow's Tasks -->
+        <div class="lg:col-span-6 surface rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold">3. Lock in tomorrow's priorities &amp; reminders</h2>
+          <form id="eodTomorrowForm" class="grid grid-cols-12 gap-2">
+            <input type="text" id="eodTomorrowTitle" required placeholder="Must-do task for tomorrow..." class="input-field col-span-12 sm:col-span-6 px-3 py-2 rounded-lg text-sm" />
+            <input type="time" id="eodTomorrowTime" class="input-field col-span-5 sm:col-span-3 px-2.5 py-2 rounded-lg text-xs tabular-nums" />
+            <select id="eodTomorrowPrio" class="input-field col-span-4 sm:col-span-2 px-2 py-2 rounded-lg text-xs">
+              <option value="High">High</option>
+              <option value="Medium" selected>Med</option>
+              <option value="Low">Low</option>
+            </select>
+            <button type="submit" class="btn-primary col-span-3 sm:col-span-1 py-2 rounded-lg text-xs font-semibold">Add</button>
+          </form>
+          <div id="eodTomorrowQueue" class="divide-y divide-[var(--border-line)]"></div>
+        </div>
+
+        <!-- Step 4: Reflection & Close Out Day -->
+        <div class="lg:col-span-6 surface rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold">4. Wrap up &amp; save daily reflection</h2>
+          <div>
+            <div class="text-xs text-muted mb-2">How did today go?</div>
+            <div class="grid grid-cols-3 gap-2" id="moodSelector">
+              <button type="button" data-mood="Great" class="mood-btn btn-ghost py-2 rounded-lg text-xs font-semibold">Great</button>
+              <button type="button" data-mood="Steady" class="mood-btn btn-primary py-2 rounded-lg text-xs font-semibold">Steady</button>
+              <button type="button" data-mood="Tough" class="mood-btn btn-ghost py-2 rounded-lg text-xs font-semibold">Tough</button>
+            </div>
+          </div>
+          <div>
+            <label for="eodReflectionInput" class="block text-xs text-muted mb-1">Key win or note for tomorrow</label>
+            <textarea id="eodReflectionInput" rows="3" placeholder="Write one win from today or a reminder for your future self..." class="input-field w-full px-3 py-2 rounded-lg text-sm resize-none"></textarea>
+          </div>
+          <button type="button" id="completeDayBtn" class="btn-primary w-full py-2.5 rounded-lg text-sm font-semibold">Complete day &amp; save log</button>
+        </div>
+      </div>
+
+      <!-- Daily Review History -->
+      <div class="surface rounded-2xl p-5 space-y-3">
+        <h2 class="text-base font-bold">Recent daily reviews</h2>
+        <div id="eodHistoryList" class="divide-y divide-[var(--border-line)]"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar (4 Focused Tabs) -->
+  <nav aria-label="Mobile navigation" class="md:hidden fixed bottom-0 inset-x-0 z-30 surface border-x-0 border-b-0 h-16 px-2 flex items-center justify-around">
+    <button type="button" data-view="overview" class="mobile-nav-tab active flex flex-col items-center justify-center gap-0.5 flex-1 py-1">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="text-[11px] font-semibold">Today</span>
+    </button>
+    <button type="button" data-view="tasks" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span class="text-[11px] font-semibold">Tasks</span>
+    </button>
+    <button type="button" data-view="tracking" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span class="text-[11px] font-semibold">Tracking</span>
+    </button>
+    <button type="button" data-view="eod" class="mobile-nav-tab flex flex-col items-center justify-center gap-0.5 flex-1 py-1">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <span class="text-[11px] font-semibold">End Day</span>
+    </button>
+  </nav>
+
+  <!-- Edit Task & Subtasks Modal -->
+  <div id="editTaskModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="surface rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Edit task &amp; subtasks</h3>
+        <button type="button" id="closeEditTaskModal" class="text-muted hover:text-[var(--text-primary)] text-sm font-semibold">Close</button>
+      </div>
+      <form id="editTaskForm" class="space-y-3">
+        <input type="hidden" id="editTaskId" />
+        <div>
+          <label for="editTaskTitle" class="block text-xs text-muted mb-1">Title</label>
+          <input type="text" id="editTaskTitle" required class="input-field w-full px-3 py-2 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label for="editTaskNotes" class="block text-xs text-muted mb-1">Notes</label>
+          <textarea id="editTaskNotes" rows="2" placeholder="Optional details or links..." class="input-field w-full px-3 py-2 rounded-lg text-xs resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="editTaskDate" class="block text-xs text-muted mb-1">Due date</label>
+            <input type="date" id="editTaskDate" class="input-field w-full px-2.5 py-2 rounded-lg text-xs tabular-nums" />
+          </div>
+          <div>
+            <label for="editTaskTime" class="block text-xs text-muted mb-1">Reminder time</label>
+            <input type="time" id="editTaskTime" class="input-field w-full px-2.5 py-2 rounded-lg text-xs tabular-nums" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div>
+            <label for="editTaskPriority" class="block text-xs text-muted mb-1">Priority</label>
+            <select id="editTaskPriority" class="input-field w-full px-2 py-2 rounded-lg text-xs">
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="editTaskCategory" class="block text-xs text-muted mb-1">Category</label>
+            <select id="editTaskCategory" class="input-field w-full px-2 py-2 rounded-lg text-xs">
+              <option value="Personal">Personal</option>
+              <option value="Work">Work</option>
+              <option value="Health">Health</option>
+              <option value="Errands">Errands</option>
+              <option value="Learning">Learning</option>
+            </select>
+          </div>
+          <div>
+            <label for="editTaskEst" class="block text-xs text-muted mb-1">Estimate</label>
+            <select id="editTaskEst" class="input-field w-full px-2 py-2 rounded-lg text-xs">
+              <option value="">None</option>
+              <option value="15m">15m</option>
+              <option value="30m">30m</option>
+              <option value="1h">1h</option>
+              <option value="2h">2h</option>
+            </select>
+          </div>
+          <div>
+            <label for="editTaskRecur" class="block text-xs text-muted mb-1">Repeat</label>
+            <select id="editTaskRecur" class="input-field w-full px-2 py-2 rounded-lg text-xs">
+              <option value="None">None</option>
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Monthly">Monthly</option>
+            </select>
+          </div>
+        </div>
+        <!-- Subtasks Editor -->
+        <div class="pt-2 border-t border-theme space-y-2">
+          <div class="text-xs font-semibold">Subtasks checklist</div>
+          <div id="editSubtasksList" class="space-y-1.5"></div>
+          <div class="flex gap-2">
+            <input type="text" id="newSubtaskInput" placeholder="Add a step..." class="input-field flex-1 px-2.5 py-1.5 rounded-lg text-xs" />
+            <button type="button" id="addSubtaskBtn" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold">Add</button>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelEditTaskBtn" class="btn-ghost px-4 py-2 rounded-lg text-xs font-semibold">Cancel</button>
+          <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-xs font-semibold">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sync & Backup Modal -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="surface rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Sync &amp; backup data</h3>
+        <button type="button" id="closeSyncModal" class="text-muted hover:text-[var(--text-primary)] text-sm font-semibold">Close</button>
+      </div>
+      <p class="text-xs text-muted leading-relaxed">
+        Copy your task &amp; reminder summary to sync directly with Gemini and Google Tasks, export a full JSON backup, or clear starter items.
+      </p>
+      <div class="space-y-2.5">
+        <button type="button" id="modalCopyGeminiBtn" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">Copy tasks &amp; plan for Gemini</button>
+        <button type="button" id="modalExportJsonBtn" class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold">Download JSON backup</button>
+        <label class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold text-center block cursor-pointer">
+          Import JSON backup
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" />
+        </label>
+        <button type="button" id="resetBlankBtn" class="w-full py-2 rounded-lg text-xs font-semibold border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40">Reset starter items to blank</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div id="cmdPaletteModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-20 p-4">
+    <div class="surface rounded-2xl max-w-md w-full p-4 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-muted">Quick jump</span>
+        <button type="button" id="closeCmdPalette" class="text-xs text-muted hover:underline">Esc</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-cmd-view="overview" class="btn-ghost py-2.5 px-3 rounded-xl text-xs font-semibold text-left">Today Home</button>
+        <button type="button" data-cmd-view="tasks" class="btn-ghost py-2.5 px-3 rounded-xl text-xs font-semibold text-left">Tasks &amp; Reminders</button>
+        <button type="button" data-cmd-view="tracking" class="btn-ghost py-2.5 px-3 rounded-xl text-xs font-semibold text-left">Tracking &amp; Focus</button>
+        <button type="button" data-cmd-view="eod" class="btn-primary py-2.5 px-3 rounded-xl text-xs font-semibold text-left">End-of-Day Ritual</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-20 md:bottom-5 right-5 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'dayledger_tasks_pro_v3';
+
+      function getLocalDateStr(offsetDays = 0) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function createStarterState() {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+        return {
+          theme: 'light',
+          soundEnabled: true,
+          streak: 1,
+          focusMinutesToday: 0,
+          focusDate: today,
+          tasks: [
+            {
+              id: uid('t'),
+              title: 'End-of-day review: wrap up tasks & plan tomorrow',
+              notes: 'Runs daily at 8:30 PM IST alongside your Gemini check-in.',
+              dueDate: today,
+              reminderTime: '20:30',
+              priority: 'High',
+              category: 'Personal',
+              estimate: '15m',
+              recur: 'Daily',
+              completed: false,
+              completedDate: '',
+              notified: false,
+              subtasks: [
+                { id: uid('st'), text: 'Check off completed tasks', done: false },
+                { id: uid('st'), text: 'Roll unfinished items to tomorrow', done: false },
+                { id: uid('st'), text: 'Set top 3 priorities for tomorrow', done: false }
+              ]
+            },
+            {
+              id: uid('t'),
+              title: 'Plan weekly priorities & clear inbox',
+              notes: '',
+              dueDate: tomorrow,
+              reminderTime: '09:00',
+              priority: 'Medium',
+              category: 'Work',
+              estimate: '30m',
+              recur: 'Weekly',
+              completed: false,
+              completedDate: '',
+              notified: false,
+              subtasks: []
+            }
+          ],
+          habits: [
+            { id: uid('h'), name: '30 min walk or workout', dates: [today] },
+            { id: uid('h'), name: 'Deep work block (no phone)', dates: [] },
+            { id: uid('h'), name: 'Read 15 minutes', dates: [today] },
+            { id: uid('h'), name: '8:30 PM tomorrow plan', dates: [] }
+          ],
+          milestones: [
+            { id: uid('m'), title: 'Monthly workouts', current: 4, target: 20, unit: 'sessions' },
+            { id: uid('m'), title: 'Books to read', current: 1, target: 12, unit: 'books' },
+            { id: uid('m'), title: 'Deep focus blocks', current: 3, target: 30, unit: 'blocks' }
+          ],
+          eodLogs: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('dayledger_command_center_v2');
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.tasks)) {
+              const base = createStarterState();
+              return {
+                theme: p.theme || 'light',
+                soundEnabled: p.soundEnabled !== false,
+                streak: Number(p.streak) || 1,
+                focusMinutesToday: Number(p.focusMinutesToday) || 0,
+                focusDate: p.focusDate || getLocalDateStr(0),
+                tasks: p.tasks.map(t => ({
+                  ...t,
+                  notes: t.notes || '',
+                  estimate: t.estimate || '',
+                  completedDate: t.completedDate || (t.completed ? t.dueDate : ''),
+                  subtasks: Array.isArray(t.subtasks) ? t.subtasks : []
+                })),
+                habits: Array.isArray(p.habits) ? p.habits : base.habits,
+                milestones: Array.isArray(p.milestones) ? p.milestones : base.milestones,
+                eodLogs: Array.isArray(p.eodLogs) ? p.eodLogs : []
+              };
+            }
+          }
+        } catch (e) {}
+        return createStarterState();
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      let state = loadState();
+      if (state.focusDate !== getLocalDateStr(0)) {
+        state.focusDate = getLocalDateStr(0);
+        state.focusMinutesToday = 0;
+      }
+
+      let currentView = 'overview';
+      let quickDayOffset = 0;
+      let taskFilter = 'today';
+      let taskLayout = 'list';
+      let selectedMood = 'Steady';
+      let activeReminderTaskId = null;
+      let editingSubtasks = [];
+      let ovChartInstance = null;
+
+      // Pomodoro & Ambient Noise
+      let pomoMinutes = 25;
+      let pomoSecondsLeft = 25 * 60;
+      let pomoInterval = null;
+      let noiseCtx = null;
+      let noiseNode = null;
+      let noiseOn = false;
+
+      function showToast(msg) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast-enter surface px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0" style="background-color: var(--accent);"></span><span>${escapeHtml(msg)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      }
+
+      function playChime() {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.46);
+        } catch (e) {}
+      }
+
+      function toggleAmbientNoise() {
+        const btn = document.getElementById('ambientNoiseBtn');
+        if (noiseOn) {
+          if (noiseNode) { try { noiseNode.stop(); } catch (e) {} noiseNode = null; }
+          if (noiseCtx) { try { noiseCtx.close(); } catch (e) {} noiseCtx = null; }
+          noiseOn = false;
+          btn.textContent = 'Noise: Off';
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          noiseCtx = new AudioCtx();
+          const bufferSize = 2 * noiseCtx.sampleRate;
+          const buffer = noiseCtx.createBuffer(1, bufferSize, noiseCtx.sampleRate);
+          const output = buffer.getChannelData(0);
+          let lastOut = 0.0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            output[i] = (lastOut + (0.02 * white)) / 1.02;
+            lastOut = output[i];
+            output[i] *= 1.8;
+          }
+          noiseNode = noiseCtx.createBufferSource();
+          noiseNode.buffer = buffer;
+          noiseNode.loop = true;
+          const gain = noiseCtx.createGain();
+          gain.gain.value = 0.05;
+          noiseNode.connect(gain);
+          gain.connect(noiseCtx.destination);
+          noiseNode.start();
+          noiseOn = true;
+          btn.textContent = 'Noise: On';
+        } catch (e) {
+          showToast('Audio unavailable in this browser.');
+        }
+      }
+
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.getElementById('sunIcon').classList.toggle('hidden', !isDark);
+        document.getElementById('moonIcon').classList.toggle('hidden', isDark);
+        if (currentView === 'overview') renderOverviewChart();
+      }
+
+      function applySoundIcon() {
+        document.getElementById('soundOnIcon').classList.toggle('hidden', !state.soundEnabled);
+        document.getElementById('soundOffIcon').classList.toggle('hidden', state.soundEnabled);
+      }
+
+      function updateClock() {
+        const now = new Date();
+        document.getElementById('liveClock').textContent = now.toLocaleString('en-IN', {
+          weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+        const hr = now.getHours();
+        document.getElementById('ovGreeting').textContent = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+      }
+
+      function checkReminders() {
+        const today = getLocalDateStr(0);
+        const now = new Date();
+        const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const dueTask = state.tasks.find(t =>
+          !t.completed &&
+          !t.notified &&
+          t.reminderTime &&
+          (t.dueDate < today || (t.dueDate === today && t.reminderTime <= currentHHMM))
+        );
+        if (dueTask && activeReminderTaskId !== dueTask.id) {
+          activeReminderTaskId = dueTask.id;
+          document.getElementById('reminderBannerText').textContent = `Reminder (${dueTask.reminderTime}): ${dueTask.title}`;
+          document.getElementById('reminderBanner').classList.remove('hidden');
+          playChime();
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try { new Notification('DayLedger Reminder', { body: `${dueTask.title} (${dueTask.reminderTime})` }); } catch (e) {}
+          }
+        }
+      }
+
+      function getHabitStreak(habit) {
+        let count = 0;
+        for (let i = 0; i < 60; i++) {
+          const d = getLocalDateStr(-i);
+          if (habit.dates.includes(d)) count++;
+          else if (i > 0) break;
+        }
+        return count;
+      }
+
+      function switchView(view) {
+        currentView = view;
+        ['overview', 'tasks', 'tracking', 'eod'].forEach(v => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        });
+        document.querySelectorAll('.nav-tab, .mobile-nav-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === view);
+        });
+        if (view === 'overview') renderOverview();
+        else if (view === 'tasks') renderTasks();
+        else if (view === 'tracking') renderTracking();
+        else if (view === 'eod') renderEod();
+      }
+
+      // ==================== RENDER OVERVIEW ====================
+      function renderOverview() {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+
+        const pendingToday = state.tasks.filter(t => !t.completed && t.dueDate <= today);
+        const overdueCount = state.tasks.filter(t => !t.completed && t.dueDate < today).length;
+        const doneToday = state.tasks.filter(t => t.completed && (t.completedDate === today || t.dueDate === today)).length;
+        const tomorrowCount = state.tasks.filter(t => !t.completed && t.dueDate === tomorrow).length;
+
+        const habitsDoneToday = state.habits.filter(h => h.dates.includes(today)).length;
+        const totalHabits = state.habits.length;
+        const totalExec = pendingToday.length + doneToday + totalHabits;
+        const doneExec = doneToday + habitsDoneToday;
+        const pct = totalExec > 0 ? Math.round((doneExec / totalExec) * 100) : 0;
+
+        const circumference = 163.36;
+        document.getElementById('ovProgressRing').style.strokeDashoffset = String(circumference - (circumference * pct) / 100);
+        document.getElementById('ovRingPct').textContent = `${pct}%`;
+        document.getElementById('ovRingDetail').textContent = `${doneExec} of ${totalExec} tasks & habits done`;
+
+        const totalTodayTasks = pendingToday.length + doneToday;
+        const taskPct = totalTodayTasks > 0 ? Math.round((doneToday / totalTodayTasks) * 100) : 0;
+        const upcomingAlerts = state.tasks
+          .filter(t => !t.completed && t.reminderTime)
+          .sort((a, b) => `${a.dueDate} ${a.reminderTime}`.localeCompare(`${b.dueDate} ${b.reminderTime}`));
+
+        document.getElementById('ovTasksLeft').textContent = pendingToday.length;
+        document.getElementById('ovTasksMeta').textContent = `${overdueCount} overdue · ${tomorrowCount} tomorrow`;
+        document.getElementById('ovDoneToday').textContent = doneToday;
+        document.getElementById('ovDoneRate').textContent = `${taskPct}% of today's tasks`;
+        document.getElementById('ovReminders').textContent = upcomingAlerts.length;
+        document.getElementById('ovNextReminder').textContent = upcomingAlerts.length
+          ? `Next: ${upcomingAlerts[0].reminderTime} · ${upcomingAlerts[0].title}`
+          : 'No upcoming alert';
+        document.getElementById('ovFocusMins').textContent = `${state.focusMinutesToday || 0}m`;
+        document.getElementById('ovStreak').textContent = `EOD streak: ${state.streak} day${state.streak === 1 ? '' : 's'}`;
+
+        // Up Next Today
+        const upNext = document.getElementById('ovUpNextList');
+        const prioRank = { High: 0, Medium: 1, Low: 2 };
+        const sorted = [...pendingToday].sort((a, b) => (prioRank[a.priority] ?? 1) - (prioRank[b.priority] ?? 1)).slice(0, 6);
+        if (sorted.length === 0) {
+          upNext.innerHTML = `<div class="py-8 text-center text-sm text-muted">All clear for today! Capture a new task above or plan tomorrow.</div>`;
+        } else {
+          upNext.innerHTML = sorted.map(t => {
+            const pColor = t.priority === 'High' ? 'var(--danger)' : t.priority === 'Medium' ? 'var(--warning)' : 'var(--accent)';
+            const subCount = (t.subtasks || []).length;
+            const subDone = (t.subtasks || []).filter(s => s.done).length;
+            return `
+              <div class="py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" data-ov-toggle="${t.id}" class="w-4 h-4 rounded accent-[var(--accent)] cursor-pointer shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold truncate">${escapeHtml(t.title)}</div>
+                    <div class="text-xs text-muted flex flex-wrap items-center gap-2 tabular-nums">
+                      <span class="w-2 h-2 rounded-full" style="background-color: ${pColor};"></span>
+                      <span>${escapeHtml(t.priority)}</span>
+                      ${t.reminderTime ? `<span>· ${escapeHtml(t.reminderTime)}</span>` : ''}
+                      ${t.estimate ? `<span>· ${escapeHtml(t.estimate)}</span>` : ''}
+                      ${subCount > 0 ? `<span>· ${subDone}/${subCount} steps</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-ov-focus="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Focus</button>
+                  <button type="button" data-ov-tomorrow="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Tomorrow</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        renderOverviewChart();
+      }
+
+      function renderOverviewChart() {
+        const isDark = state.theme === 'dark';
+        const textColor = isDark ? '#cbd5e1' : '#475569';
+        const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+        const labels = [];
+        const habitCounts = [];
+        const taskCounts = [];
+        for (let i = -6; i <= 0; i++) {
+          const dStr = getLocalDateStr(i);
+          const dObj = new Date(dStr + 'T00:00:00');
+          labels.push(dObj.toLocaleDateString('en-IN', { weekday: 'short' }));
+          habitCounts.push(state.habits.filter(h => h.dates.includes(dStr)).length);
+          taskCounts.push(state.tasks.filter(t => t.completed && (t.completedDate === dStr || t.dueDate === dStr)).length);
+        }
+        const ctx = document.getElementById('ovConsistencyChart').getContext('2d');
+        if (ovChartInstance) ovChartInstance.destroy();
+        ovChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Habits hit', data: habitCounts, backgroundColor: '#0d9488', borderRadius: 4 },
+              { label: 'Tasks done', data: taskCounts, backgroundColor: '#0284c7', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { stepSize: 1, color: textColor, font: { size: 11 } }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+
+      // ==================== RENDER TASKS ====================
+      function renderTasks() {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+
+        const dueTodayTasks = state.tasks.filter(t => !t.completed && t.dueDate <= today);
+        const overdueCount = state.tasks.filter(t => !t.completed && t.dueDate < today).length;
+        const doneTodayCount = state.tasks.filter(t => t.completed && (t.completedDate === today || t.dueDate === today)).length;
+        const totalScope = dueTodayTasks.length + doneTodayCount;
+        const pct = totalScope > 0 ? Math.round((doneTodayCount / totalScope) * 100) : 0;
+
+        document.getElementById('statDueToday').textContent = dueTodayTasks.length;
+        document.getElementById('statOverdueNote').textContent = overdueCount > 0 ? `${overdueCount} overdue` : 'All on schedule';
+        document.getElementById('statDoneToday').textContent = doneTodayCount;
+        document.getElementById('statCompletionPct').textContent = `${pct}% complete`;
+        document.getElementById('statReminders').textContent = state.tasks.filter(t => !t.completed && t.reminderTime).length;
+        document.getElementById('statTomorrow').textContent = state.tasks.filter(t => !t.completed && t.dueDate === tomorrow).length;
+        document.getElementById('statStreak').textContent = `EOD streak: ${state.streak} day${state.streak === 1 ? '' : 's'}`;
+
+        const search = document.getElementById('taskSearchInput').value.trim().toLowerCase();
+        const prioFilter = document.getElementById('taskPriorityFilter').value;
+
+        let filtered = state.tasks.filter(t => {
+          if (taskFilter === 'today') return !t.completed && t.dueDate <= today;
+          if (taskFilter === 'tomorrow') return !t.completed && t.dueDate === tomorrow;
+          if (taskFilter === 'upcoming') return !t.completed && t.dueDate > tomorrow;
+          if (taskFilter === 'overdue') return !t.completed && t.dueDate < today;
+          if (taskFilter === 'completed') return t.completed;
+          return true;
+        });
+        if (search) filtered = filtered.filter(t => t.title.toLowerCase().includes(search) || t.category.toLowerCase().includes(search) || (t.notes || '').toLowerCase().includes(search));
+        if (prioFilter !== 'All') filtered = filtered.filter(t => t.priority === prioFilter);
+
+        const prioRank = { High: 0, Medium: 1, Low: 2 };
+        filtered.sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+          return (prioRank[a.priority] ?? 1) - (prioRank[b.priority] ?? 1);
+        });
+
+        const container = document.getElementById('taskListContainer');
+        if (filtered.length === 0) {
+          container.className = '';
+          container.innerHTML = `<div class="p-8 text-center text-sm text-muted">No tasks in this view. Add one above to get started.</div>`;
+          return;
+        }
+
+        if (taskLayout === 'board') {
+          container.className = 'p-4 grid grid-cols-1 md:grid-cols-3 gap-4';
+          container.innerHTML = ['High', 'Medium', 'Low'].map(prio => {
+            const colTasks = filtered.filter(t => t.priority === prio);
+            const dotColor = prio === 'High' ? 'var(--danger)' : prio === 'Medium' ? 'var(--warning)' : 'var(--accent)';
+            return `
+              <div class="surface-subtle rounded-xl p-3 space-y-2.5">
+                <div class="flex items-center justify-between text-xs font-bold px-1">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color:${dotColor}"></span>${prio} priority</span>
+                  <span class="text-muted tabular-nums">${colTasks.length}</span>
+                </div>
+                ${colTasks.length === 0 ? `<div class="text-xs text-muted p-3 text-center">Empty</div>` : colTasks.map(t => `
+                  <div class="surface rounded-lg p-3 space-y-2">
+                    <div class="flex items-start gap-2">
+                      <input type="checkbox" data-toggle-task="${t.id}" ${t.completed ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded accent-[var(--accent)] cursor-pointer shrink-0" />
+                      <div class="text-xs font-semibold ${t.completed ? 'line-through text-muted' : ''}">${escapeHtml(t.title)}</div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-muted tabular-nums">
+                      <span>${t.dueDate === today ? 'Today' : t.dueDate === tomorrow ? 'Tomorrow' : t.dueDate}${t.reminderTime ? ' · ' + t.reminderTime : ''}</span>
+                      <div class="flex gap-1.5">
+                        <button type="button" data-edit-task="${t.id}" class="hover:underline">Edit</button>
+                        <button type="button" data-delete-task="${t.id}" class="text-red-500 hover:underline">Del</button>
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        if (taskLayout === 'timeline') {
+          const groups = [
+            { label: 'Overdue', items: filtered.filter(t => !t.completed && t.dueDate < today) },
+            { label: 'Today', items: filtered.filter(t => t.dueDate === today) },
+            { label: 'Tomorrow', items: filtered.filter(t => t.dueDate === tomorrow) },
+            { label: 'Upcoming', items: filtered.filter(t => t.dueDate > tomorrow) }
+          ].filter(g => g.items.length > 0);
+          container.className = 'p-4 space-y-5';
+          container.innerHTML = groups.map(g => `
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-muted uppercase tracking-wide">${g.label} (${g.items.length})</div>
+              <div class="surface-subtle rounded-xl divide-y divide-[var(--border-line)]">
+                ${g.items.map(t => `
+                  <div class="p-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <input type="checkbox" data-toggle-task="${t.id}" ${t.completed ? 'checked' : ''} class="w-4 h-4 rounded accent-[var(--accent)] cursor-pointer shrink-0" />
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold ${t.completed ? 'line-through text-muted' : ''} truncate">${escapeHtml(t.title)}</div>
+                        <div class="text-xs text-muted tabular-nums">${t.reminderTime ? t.reminderTime + ' · ' : ''}${escapeHtml(t.category)}${t.estimate ? ' · ' + escapeHtml(t.estimate) : ''}</div>
+                      </div>
+                    </div>
+                    <button type="button" data-edit-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium shrink-0">Edit</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('');
+          return;
+        }
+
+        container.className = 'divide-y divide-[var(--border-line)]';
+        container.innerHTML = filtered.map(t => {
+          const isOverdue = !t.completed && t.dueDate < today;
+          const prioColor = t.priority === 'High' ? 'var(--danger)' : t.priority === 'Medium' ? 'var(--warning)' : 'var(--accent)';
+          const dateLabel = t.dueDate === today ? 'Today' : t.dueDate === tomorrow ? 'Tomorrow' : t.dueDate;
+          const subCount = (t.subtasks || []).length;
+          const subDone = (t.subtasks || []).filter(s => s.done).length;
+          const subPct = subCount > 0 ? Math.round((subDone / subCount) * 100) : 0;
+          return `
+            <div class="p-4 space-y-2 hover:bg-[var(--bg-subtle)]/40">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3 min-w-0">
+                  <input type="checkbox" data-toggle-task="${t.id}" ${t.completed ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-[var(--accent)] cursor-pointer shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold ${t.completed ? 'line-through text-muted' : ''} break-words">${escapeHtml(t.title)}</div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted mt-1 tabular-nums">
+                      <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background-color: ${prioColor};"></span>${escapeHtml(t.priority)}</span>
+                      <span>${escapeHtml(t.category)}</span>
+                      <span style="${isOverdue ? 'color: var(--danger); font-weight: 600;' : ''}">${escapeHtml(dateLabel)}${isOverdue ? ' (Overdue)' : ''}</span>
+                      ${t.reminderTime ? `<span>Reminder ${escapeHtml(t.reminderTime)}</span>` : ''}
+                      ${t.estimate ? `<span>${escapeHtml(t.estimate)}</span>` : ''}
+                      ${t.recur && t.recur !== 'None' ? `<span>Repeats ${escapeHtml(t.recur.toLowerCase())}</span>` : ''}
+                      ${subCount > 0 ? `<span>Steps ${subDone}/${subCount}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 pl-7 sm:pl-0">
+                  ${!t.completed ? `<button type="button" data-focus-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Focus</button>` : ''}
+                  ${!t.completed && t.dueDate !== tomorrow ? `<button type="button" data-tomorrow-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Tomorrow</button>` : ''}
+                  <button type="button" data-edit-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Edit</button>
+                  <button type="button" data-delete-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium text-red-600 dark:text-red-400">Delete</button>
+                </div>
+              </div>
+              ${subCount > 0 ? `
+                <div class="pl-7 max-w-md space-y-1">
+                  <div class="progress-track h-1.5 rounded-full">
+                    <div class="progress-fill h-full rounded-full" style="width:${subPct}%; background-color: var(--accent);"></div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function toggleTaskCompletion(id) {
+        const t = state.tasks.find(x => x.id === id);
+        if (!t) return;
+        t.completed = !t.completed;
+        t.completedDate = t.completed ? getLocalDateStr(0) : '';
+        if (t.completed && activeReminderTaskId === id) {
+          document.getElementById('reminderBanner').classList.add('hidden');
+          activeReminderTaskId = null;
+        }
+        if (t.completed && t.recur && t.recur !== 'None') {
+          const nextDate = new Date(t.dueDate + 'T00:00:00');
+          if (t.recur === 'Daily') nextDate.setDate(nextDate.getDate() + 1);
+          else if (t.recur === 'Weekly') nextDate.setDate(nextDate.getDate() + 7);
+          else if (t.recur === 'Monthly') nextDate.setMonth(nextDate.getMonth() + 1);
+          const nextStr = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(nextDate.getDate()).padStart(2, '0')}`;
+          if (!state.tasks.some(x => !x.completed && x.title === t.title && x.dueDate === nextStr)) {
+            state.tasks.push({
+              ...t,
+              id: uid('t'),
+              dueDate: nextStr,
+              completed: false,
+              completedDate: '',
+              notified: false,
+              subtasks: (t.subtasks || []).map(s => ({ ...s, id: uid('st'), done: false }))
+            });
+            showToast(`Next ${t.recur.toLowerCase()} occurrence scheduled for ${nextStr}.`);
+          }
+        }
+        saveState();
+        if (currentView === 'overview') renderOverview();
+        if (currentView === 'tasks') renderTasks();
+        if (currentView === 'eod') renderEod();
+      }
+
+      function moveTaskToTomorrow(id) {
+        const t = state.tasks.find(x => x.id === id);
+        if (!t) return;
+        t.dueDate = getLocalDateStr(1);
+        t.notified = false;
+        if (activeReminderTaskId === id) {
+          document.getElementById('reminderBanner').classList.add('hidden');
+          activeReminderTaskId = null;
+        }
+        saveState();
+        showToast(`Moved "${t.title}" to tomorrow.`);
+        if (currentView === 'overview') renderOverview();
+        if (currentView === 'tasks') renderTasks();
+        if (currentView === 'eod') renderEod();
+      }
+
+      // ==================== RENDER TRACKING & FOCUS ====================
+      function renderTracking() {
+        document.getElementById('focusMinutesTotal').textContent = `${state.focusMinutesToday || 0} mins`;
+        const last7 = [];
+        for (let i = -6; i <= 0; i++) {
+          const dStr = getLocalDateStr(i);
+          const dObj = new Date(dStr + 'T00:00:00');
+          last7.push({ date: dStr, label: dObj.toLocaleDateString('en-IN', { weekday: 'narrow' }) });
+        }
+        document.getElementById('habitHeaderRow').innerHTML =
+          `<th class="py-2 pr-3 font-semibold">Habit</th>` +
+          last7.map(d => `<th class="py-2 px-1 text-center font-semibold">${d.label}</th>`).join('') +
+          `<th class="py-2 px-2 text-right font-semibold">Streak</th>` +
+          `<th class="py-2 pl-2 text-right font-semibold">Del</th>`;
+
+        const tbody = document.getElementById('habitTableBody');
+        tbody.innerHTML = state.habits.length === 0
+          ? `<tr><td colspan="10" class="py-8 text-center text-xs text-muted">Add a daily habit above to start tracking.</td></tr>`
+          : state.habits.map(h => `
+            <tr>
+              <td class="py-3 pr-3 font-medium text-sm">${escapeHtml(h.name)}</td>
+              ${last7.map(d => {
+                const done = h.dates.includes(d.date);
+                return `<td class="py-3 px-1 text-center"><button type="button" data-habit-toggle="${h.id}|${d.date}" class="habit-cell ${done ? 'done' : ''}" aria-label="Toggle ${escapeHtml(h.name)}">${done ? '✓' : ''}</button></td>`;
+              }).join('')}
+              <td class="py-3 px-2 text-right text-xs font-semibold tabular-nums" style="color: var(--accent);">${getHabitStreak(h)}d</td>
+              <td class="py-3 pl-2 text-right"><button type="button" data-del-habit="${h.id}" class="text-xs text-muted hover:text-red-500">✕</button></td>
+            </tr>
+          `).join('');
+
+        // Milestones Grid
+        const grid = document.getElementById('milestonesGrid');
+        grid.innerHTML = state.milestones.length === 0
+          ? `<div class="col-span-full py-6 text-center text-xs text-muted">No trackers yet. Add one above to track workouts, books, or project milestones.</div>`
+          : state.milestones.map(m => {
+            const pct = m.target > 0 ? Math.min(100, Math.round((m.current / m.target) * 100)) : 0;
+            return `
+              <div class="surface-subtle rounded-xl p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-bold">${escapeHtml(m.title)}</div>
+                    <div class="text-xs text-muted tabular-nums">${m.current} / ${m.target} ${escapeHtml(m.unit || '')} (${pct}%)</div>
+                  </div>
+                  <button type="button" data-del-ms="${m.id}" class="text-xs text-muted hover:text-red-500">✕</button>
+                </div>
+                <div class="progress-track h-2 rounded-full">
+                  <div class="progress-fill h-full rounded-full" style="width:${pct}%; background-color: var(--accent);"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-ms-dec="${m.id}" class="btn-ghost px-3 py-1 rounded-lg text-xs font-semibold">-1</button>
+                  <button type="button" data-ms-inc="${m.id}" class="btn-primary px-3 py-1 rounded-lg text-xs font-semibold">+1</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+      }
+
+      // ==================== RENDER END MY DAY ====================
+      function renderEod() {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+
+        const unfinished = state.tasks.filter(t => !t.completed && t.dueDate <= today);
+        const uList = document.getElementById('eodUnfinishedList');
+        uList.innerHTML = unfinished.length === 0
+          ? `<div class="py-6 text-center text-sm text-muted">All of today's tasks are cleared. Great finish!</div>`
+          : unfinished.map(t => `
+            <div class="py-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-medium truncate">${escapeHtml(t.title)}</div>
+                <div class="text-xs text-muted">${escapeHtml(t.priority)} · ${escapeHtml(t.category)}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-eod-roll="${t.id}" class="btn-primary px-2.5 py-1 rounded-md text-xs font-semibold">Tomorrow</button>
+                <button type="button" data-eod-done="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Done</button>
+              </div>
+            </div>
+          `).join('');
+
+        const doneToday = state.tasks.filter(t => t.completed && (t.completedDate === today || t.dueDate === today)).length;
+        const habitsDone = state.habits.filter(h => h.dates.includes(today)).length;
+        document.getElementById('eodTasksDoneStat').textContent = doneToday;
+        document.getElementById('eodHabitsStat').textContent = `${habitsDone}/${state.habits.length}`;
+        document.getElementById('eodFocusStat').textContent = `${state.focusMinutesToday || 0}m`;
+
+        document.getElementById('eodHabitQuickRow').innerHTML = state.habits.map(h => {
+          const done = h.dates.includes(today);
+          return `<button type="button" data-eod-habit="${h.id}" class="${done ? 'btn-primary' : 'btn-ghost'} px-3 py-1.5 rounded-lg text-xs font-semibold">${done ? '✓ ' : ''}${escapeHtml(h.name)}</button>`;
+        }).join('');
+
+        const tomorrowTasks = state.tasks.filter(t => !t.completed && t.dueDate === tomorrow);
+        const tQueue = document.getElementById('eodTomorrowQueue');
+        tQueue.innerHTML = tomorrowTasks.length === 0
+          ? `<div class="py-5 text-center text-xs text-muted">Nothing queued for tomorrow yet. Add your top priorities above.</div>`
+          : tomorrowTasks.map(t => `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-medium truncate">${escapeHtml(t.title)}</div>
+                <div class="text-xs text-muted tabular-nums">${escapeHtml(t.priority)}${t.reminderTime ? ` · Reminder ${escapeHtml(t.reminderTime)}` : ''}</div>
+              </div>
+              <button type="button" data-delete-task="${t.id}" class="text-xs text-muted hover:text-red-500">Remove</button>
+            </div>
+          `).join('');
+
+        const hist = document.getElementById('eodHistoryList');
+        hist.innerHTML = state.eodLogs.length === 0
+          ? `<div class="py-5 text-center text-xs text-muted">Complete your first end-of-day wrap-up to start your history.</div>`
+          : state.eodLogs.slice(0, 7).map(log => `
+            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div>
+                <div class="text-sm font-semibold">${escapeHtml(log.date)} · Mood: ${escapeHtml(log.mood)}</div>
+                <div class="text-xs text-muted mt-0.5">${escapeHtml(log.note || 'No reflection note added.')}</div>
+              </div>
+              <div class="text-xs text-muted tabular-nums shrink-0">
+                Tasks done: ${log.completedCount} · Tomorrow queue: ${log.rolledCount} · Focus: ${log.focusMins || 0}m
+              </div>
+            </div>
+          `).join('');
+      }
+
+      function copyGeminiSyncSummary() {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+        const todayPending = state.tasks.filter(t => !t.completed && t.dueDate <= today);
+        const tomorrowQueue = state.tasks.filter(t => !t.completed && t.dueDate === tomorrow);
+        const habitsDone = state.habits.filter(h => h.dates.includes(today)).map(h => h.name);
+
+        const lines = [
+          `Sync my DayLedger update (${today}) with Google Tasks:`,
+          ``,
+          `Pending Today (${todayPending.length}):`,
+          ...(todayPending.length ? todayPending.map(t => `- [${t.priority}] ${t.title}${t.reminderTime ? ` (Reminder ${t.reminderTime})` : ''}`) : ['- None']),
+          ``,
+          `Queued for Tomorrow (${tomorrow}, ${tomorrowQueue.length}):`,
+          ...(tomorrowQueue.length ? tomorrowQueue.map(t => `- [${t.priority}] ${t.title}${t.reminderTime ? ` (Reminder ${t.reminderTime})` : ''}`) : ['- None']),
+          ``,
+          `Habits Completed Today (${habitsDone.length}/${state.habits.length}): ${habitsDone.length ? habitsDone.join(', ') : 'None'}`,
+          `Deep Focus Today: ${state.focusMinutesToday || 0} mins`
+        ];
+        const text = lines.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Sync summary copied! Paste it into Gemini chat.')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Sync summary copied! Paste it into Gemini chat.'); } catch (e) { showToast('Clipboard unavailable.'); }
+        ta.remove();
+      }
+
+      // Pomodoro Logic
+      function updatePomoDisplay() {
+        const m = String(Math.floor(pomoSecondsLeft / 60)).padStart(2, '0');
+        const s = String(pomoSecondsLeft % 60).padStart(2, '0');
+        document.getElementById('pomoDisplay').textContent = `${m}:${s}`;
+      }
+
+      function togglePomo() {
+        const btn = document.getElementById('pomoStartBtn');
+        if (pomoInterval) {
+          clearInterval(pomoInterval);
+          pomoInterval = null;
+          btn.textContent = 'Start focus';
+          return;
+        }
+        btn.textContent = 'Pause';
+        pomoInterval = setInterval(() => {
+          if (pomoSecondsLeft <= 1) {
+            clearInterval(pomoInterval);
+            pomoInterval = null;
+            pomoSecondsLeft = 0;
+            updatePomoDisplay();
+            btn.textContent = 'Start focus';
+            state.focusMinutesToday = (state.focusMinutesToday || 0) + pomoMinutes;
+            saveState();
+            document.getElementById('focusMinutesTotal').textContent = `${state.focusMinutesToday} mins`;
+            playChime();
+            showToast(`Completed ${pomoMinutes}m focus session!`);
+          } else {
+            pomoSecondsLeft -= 1;
+            updatePomoDisplay();
+          }
+        }, 1000);
+      }
+
+      // ==================== EVENT WIRING ====================
+      document.querySelectorAll('.nav-tab, .mobile-nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+      document.querySelectorAll('[data-jump]').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.jump));
+      });
+      document.getElementById('quickEodBtn').addEventListener('click', () => switchView('eod'));
+
+      // Command Palette
+      document.getElementById('openCmdPaletteBtn').addEventListener('click', () => document.getElementById('cmdPaletteModal').classList.remove('hidden'));
+      document.getElementById('closeCmdPalette').addEventListener('click', () => document.getElementById('cmdPaletteModal').classList.add('hidden'));
+      document.querySelectorAll('[data-cmd-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('cmdPaletteModal').classList.add('hidden');
+          switchView(btn.dataset.cmdView);
+        });
+      });
+      document.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          document.getElementById('cmdPaletteModal').classList.toggle('hidden');
+        } else if (e.key === 'Escape') {
+          document.getElementById('cmdPaletteModal').classList.add('hidden');
+          document.getElementById('editTaskModal').classList.add('hidden');
+          document.getElementById('syncModal').classList.add('hidden');
+        }
+      });
+
+      // Theme, Sound & Notifications
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        applySoundIcon();
+        showToast(state.soundEnabled ? 'Reminder chimes enabled.' : 'Reminder chimes muted.');
+      });
+      document.getElementById('ovNotifBtn').addEventListener('click', () => {
+        if (!('Notification' in window)) {
+          showToast('System notifications require localhost or installed PWA.');
+          return;
+        }
+        Notification.requestPermission().then(perm => {
+          showToast(perm === 'granted' ? 'System reminder alerts enabled!' : 'Notifications blocked in browser settings.');
+        });
+      });
+
+      // Quick Capture Day Selector & Submit
+      document.querySelectorAll('.qc-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          quickDayOffset = Number(btn.dataset.quickDay);
+          document.querySelectorAll('.qc-day-btn').forEach(b => {
+            b.className = b === btn
+              ? 'qc-day-btn px-2.5 py-1 rounded-md font-semibold btn-primary'
+              : 'qc-day-btn px-2.5 py-1 rounded-md font-semibold btn-ghost';
+          });
+        });
+      });
+      document.getElementById('qcTaskForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('qcTaskTitle').value.trim();
+        if (!title) return;
+        state.tasks.unshift({
+          id: uid('t'),
+          title,
+          notes: '',
+          dueDate: getLocalDateStr(quickDayOffset),
+          reminderTime: document.getElementById('qcTaskTime').value || '',
+          priority: document.getElementById('qcTaskPrio').value,
+          category: 'Personal',
+          estimate: '',
+          recur: 'None',
+          completed: false,
+          completedDate: '',
+          notified: false,
+          subtasks: []
+        });
+        saveState();
+        document.getElementById('qcTaskTitle').value = '';
+        document.getElementById('qcTaskTime').value = '';
+        showToast('Task added!');
+        renderOverview();
+      });
+
+      document.getElementById('ovUpNextList').addEventListener('change', e => {
+        const id = e.target.getAttribute('data-ov-toggle');
+        if (id) toggleTaskCompletion(id);
+      });
+      document.getElementById('ovUpNextList').addEventListener('click', e => {
+        const focusId = e.target.getAttribute('data-ov-focus');
+        if (focusId) {
+          const t = state.tasks.find(x => x.id === focusId);
+          if (t) { document.getElementById('pomoActiveTask').textContent = `Focusing: ${t.title}`; switchView('tracking'); }
+          return;
+        }
+        const tomId = e.target.getAttribute('data-ov-tomorrow');
+        if (tomId) moveTaskToTomorrow(tomId);
+      });
+
+      // Reminder Banner
+      document.getElementById('reminderDoneBtn').addEventListener('click', () => {
+        if (activeReminderTaskId) toggleTaskCompletion(activeReminderTaskId);
+      });
+      function snoozeActiveReminder(mins) {
+        const t = state.tasks.find(x => x.id === activeReminderTaskId);
+        if (t) {
+          const d = new Date(Date.now() + mins * 60000);
+          t.reminderTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          t.notified = false;
+          saveState();
+          showToast(`Snoozed until ${t.reminderTime}`);
+        }
+        document.getElementById('reminderBanner').classList.add('hidden');
+        activeReminderTaskId = null;
+        if (currentView === 'tasks') renderTasks();
+      }
+      document.getElementById('reminderSnoozeBtn').addEventListener('click', () => snoozeActiveReminder(15));
+      document.getElementById('reminderSnooze1hBtn').addEventListener('click', () => snoozeActiveReminder(60));
+      document.getElementById('reminderTomorrowBtn').addEventListener('click', () => { if (activeReminderTaskId) moveTaskToTomorrow(activeReminderTaskId); });
+      document.getElementById('reminderDismissBtn').addEventListener('click', () => {
+        const t = state.tasks.find(x => x.id === activeReminderTaskId);
+        if (t) { t.notified = true; saveState(); }
+        document.getElementById('reminderBanner').classList.add('hidden');
+        activeReminderTaskId = null;
+      });
+
+      // Tasks Form & Filters
+      document.getElementById('addTaskForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('taskTitleInput').value.trim();
+        if (!title) return;
+        state.tasks.unshift({
+          id: uid('t'),
+          title,
+          notes: '',
+          dueDate: document.getElementById('taskDateInput').value || getLocalDateStr(0),
+          reminderTime: document.getElementById('taskTimeInput').value || '',
+          priority: document.getElementById('taskPriorityInput').value,
+          category: document.getElementById('taskCategoryInput').value,
+          estimate: document.getElementById('taskEstInput').value,
+          recur: document.getElementById('taskRecurInput').value,
+          completed: false,
+          completedDate: '',
+          notified: false,
+          subtasks: []
+        });
+        saveState();
+        document.getElementById('taskTitleInput').value = '';
+        document.getElementById('taskTimeInput').value = '';
+        showToast('Task added.');
+        renderTasks();
+      });
+
+      document.querySelectorAll('#taskFilterTabs .filter-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          taskFilter = btn.dataset.filter;
+          document.querySelectorAll('#taskFilterTabs .filter-tab').forEach(b => b.classList.toggle('active', b === btn));
+          renderTasks();
+        });
+      });
+      document.querySelectorAll('.task-layout-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          taskLayout = btn.dataset.taskLayout;
+          document.querySelectorAll('.task-layout-btn').forEach(b => {
+            b.className = b === btn
+              ? 'task-layout-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-slate-800'
+              : 'task-layout-btn px-2.5 py-1 rounded-md text-xs font-semibold text-muted';
+          });
+          renderTasks();
+        });
+      });
+      document.getElementById('taskSearchInput').addEventListener('input', renderTasks);
+      document.getElementById('taskPriorityFilter').addEventListener('change', renderTasks);
+      document.getElementById('clearCompletedBtn').addEventListener('click', () => {
+        const before = state.tasks.length;
+        state.tasks = state.tasks.filter(t => !t.completed);
+        const removed = before - state.tasks.length;
+        saveState();
+        showToast(removed > 0 ? `Cleared ${removed} completed task${removed === 1 ? '' : 's'}.` : 'No completed tasks to clear.');
+        renderTasks();
+      });
+
+      // Subtasks Modal Editor
+      function renderEditSubtasks() {
+        const list = document.getElementById('editSubtasksList');
+        list.innerHTML = editingSubtasks.length === 0
+          ? `<div class="text-[11px] text-muted">No subtasks yet.</div>`
+          : editingSubtasks.map((s, idx) => `
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                <input type="checkbox" data-sub-idx="${idx}" ${s.done ? 'checked' : ''} class="accent-[var(--accent)]" />
+                <span class="${s.done ? 'line-through text-muted' : ''} truncate">${escapeHtml(s.text)}</span>
+              </label>
+              <button type="button" data-sub-del="${idx}" class="text-muted hover:text-red-500">✕</button>
+            </div>
+          `).join('');
+      }
+      document.getElementById('editSubtasksList').addEventListener('change', e => {
+        const idx = e.target.getAttribute('data-sub-idx');
+        if (idx !== null) { editingSubtasks[Number(idx)].done = e.target.checked; renderEditSubtasks(); }
+      });
+      document.getElementById('editSubtasksList').addEventListener('click', e => {
+        const idx = e.target.getAttribute('data-sub-del');
+        if (idx !== null) { editingSubtasks.splice(Number(idx), 1); renderEditSubtasks(); }
+      });
+      document.getElementById('addSubtaskBtn').addEventListener('click', () => {
+        const inp = document.getElementById('newSubtaskInput');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        editingSubtasks.push({ id: uid('st'), text: txt, done: false });
+        inp.value = '';
+        renderEditSubtasks();
+      });
+
+      document.getElementById('taskListContainer').addEventListener('change', e => {
+        const id = e.target.getAttribute('data-toggle-task');
+        if (id) toggleTaskCompletion(id);
+      });
+      document.getElementById('taskListContainer').addEventListener('click', e => {
+        const focusId = e.target.getAttribute('data-focus-task');
+        if (focusId) {
+          const t = state.tasks.find(x => x.id === focusId);
+          if (t) { document.getElementById('pomoActiveTask').textContent = `Focusing: ${t.title}`; switchView('tracking'); showToast(`Timer linked to "${t.title}"`); }
+          return;
+        }
+        const tomId = e.target.getAttribute('data-tomorrow-task');
+        if (tomId) { moveTaskToTomorrow(tomId); return; }
+        const editId = e.target.getAttribute('data-edit-task');
+        if (editId) {
+          const t = state.tasks.find(x => x.id === editId);
+          if (t) {
+            document.getElementById('editTaskId').value = t.id;
+            document.getElementById('editTaskTitle').value = t.title;
+            document.getElementById('editTaskNotes').value = t.notes || '';
+            document.getElementById('editTaskDate').value = t.dueDate;
+            document.getElementById('editTaskTime').value = t.reminderTime || '';
+            document.getElementById('editTaskPriority').value = t.priority;
+            document.getElementById('editTaskCategory').value = t.category;
+            document.getElementById('editTaskEst').value = t.estimate || '';
+            document.getElementById('editTaskRecur').value = t.recur || 'None';
+            editingSubtasks = (t.subtasks || []).map(s => ({ ...s }));
+            renderEditSubtasks();
+            document.getElementById('editTaskModal').classList.remove('hidden');
+          }
+          return;
+        }
+        const delId = e.target.getAttribute('data-delete-task');
+        if (delId) { state.tasks = state.tasks.filter(x => x.id !== delId); saveState(); showToast('Task deleted.'); renderTasks(); }
+      });
+
+      function closeEditModal() { document.getElementById('editTaskModal').classList.add('hidden'); }
+      document.getElementById('closeEditTaskModal').addEventListener('click', closeEditModal);
+      document.getElementById('cancelEditTaskBtn').addEventListener('click', closeEditModal);
+      document.getElementById('editTaskForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const t = state.tasks.find(x => x.id === document.getElementById('editTaskId').value);
+        if (t) {
+          t.title = document.getElementById('editTaskTitle').value.trim();
+          t.notes = document.getElementById('editTaskNotes').value.trim();
+          t.dueDate = document.getElementById('editTaskDate').value;
+          t.reminderTime = document.getElementById('editTaskTime').value;
+          t.priority = document.getElementById('editTaskPriority').value;
+          t.category = document.getElementById('editTaskCategory').value;
+          t.estimate = document.getElementById('editTaskEst').value;
+          t.recur = document.getElementById('editTaskRecur').value;
+          t.subtasks = editingSubtasks;
+          t.notified = false;
+          saveState();
+          showToast('Task updated.');
+          renderTasks();
+        }
+        closeEditModal();
+      });
+
+      // Habits, Milestones & Focus Listeners
+      document.getElementById('addHabitForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('habitNameInput').value.trim();
+        if (!name) return;
+        state.habits.push({ id: uid('h'), name, dates: [] });
+        saveState();
+        e.target.reset();
+        showToast('Habit added.');
+        renderTracking();
+      });
+      document.getElementById('habitTableBody').addEventListener('click', e => {
+        const toggle = e.target.getAttribute('data-habit-toggle');
+        if (toggle) {
+          const [id, dateStr] = toggle.split('|');
+          const h = state.habits.find(x => x.id === id);
+          if (h) {
+            if (h.dates.includes(dateStr)) h.dates = h.dates.filter(d => d !== dateStr);
+            else h.dates.push(dateStr);
+            saveState();
+            renderTracking();
+          }
+          return;
+        }
+        const delId = e.target.getAttribute('data-del-habit');
+        if (delId) { state.habits = state.habits.filter(x => x.id !== delId); saveState(); renderTracking(); }
+      });
+
+      document.getElementById('toggleAddMilestoneBtn').addEventListener('click', () => {
+        document.getElementById('addMilestoneForm').classList.toggle('hidden');
+      });
+      document.getElementById('addMilestoneForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('msTitleInput').value.trim();
+        const target = Number(document.getElementById('msTargetInput').value);
+        if (!title || !target) return;
+        state.milestones.push({ id: uid('m'), title, current: 0, target, unit: document.getElementById('msUnitInput').value.trim() });
+        saveState();
+        e.target.reset();
+        e.target.classList.add('hidden');
+        showToast('Tracker added.');
+        renderTracking();
+      });
+      document.getElementById('milestonesGrid').addEventListener('click', e => {
+        const incId = e.target.getAttribute('data-ms-inc');
+        if (incId) { const m = state.milestones.find(x => x.id === incId); if (m) { m.current += 1; saveState(); renderTracking(); } return; }
+        const decId = e.target.getAttribute('data-ms-dec');
+        if (decId) { const m = state.milestones.find(x => x.id === decId); if (m) { m.current = Math.max(0, m.current - 1); saveState(); renderTracking(); } return; }
+        const delId = e.target.getAttribute('data-del-ms');
+        if (delId) { state.milestones = state.milestones.filter(x => x.id !== delId); saveState(); renderTracking(); }
+      });
+
+      document.querySelectorAll('.pomo-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; document.getElementById('pomoStartBtn').textContent = 'Start focus'; }
+          pomoMinutes = Number(btn.dataset.pomo);
+          pomoSecondsLeft = pomoMinutes * 60;
+          document.querySelectorAll('.pomo-preset').forEach(b => {
+            b.className = b === btn ? 'pomo-preset px-2.5 py-1 rounded font-semibold bg-white dark:bg-slate-800' : 'pomo-preset px-2.5 py-1 rounded font-semibold text-muted';
+          });
+          updatePomoDisplay();
+        });
+      });
+      document.getElementById('pomoStartBtn').addEventListener('click', togglePomo);
+      document.getElementById('pomoResetBtn').addEventListener('click', () => {
+        if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; document.getElementById('pomoStartBtn').textContent = 'Start focus'; }
+        pomoSecondsLeft = pomoMinutes * 60;
+        updatePomoDisplay();
+      });
+      document.getElementById('ambientNoiseBtn').addEventListener('click', toggleAmbientNoise);
+
+      // End My Day Listeners
+      document.getElementById('rollAllBtn').addEventListener('click', () => {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+        let count = 0;
+        state.tasks.forEach(t => { if (!t.completed && t.dueDate <= today) { t.dueDate = tomorrow; t.notified = false; count++; } });
+        saveState();
+        showToast(count > 0 ? `Rolled ${count} task${count === 1 ? '' : 's'} to tomorrow.` : 'No unfinished tasks to roll.');
+        renderEod();
+      });
+      document.getElementById('eodUnfinishedList').addEventListener('click', e => {
+        const rollId = e.target.getAttribute('data-eod-roll');
+        if (rollId) { moveTaskToTomorrow(rollId); return; }
+        const doneId = e.target.getAttribute('data-eod-done');
+        if (doneId) toggleTaskCompletion(doneId);
+      });
+      document.getElementById('eodHabitQuickRow').addEventListener('click', e => {
+        const hId = e.target.getAttribute('data-eod-habit');
+        if (hId) {
+          const today = getLocalDateStr(0);
+          const h = state.habits.find(x => x.id === hId);
+          if (h) {
+            if (h.dates.includes(today)) h.dates = h.dates.filter(d => d !== today);
+            else h.dates.push(today);
+            saveState();
+            renderEod();
+          }
+        }
+      });
+      document.getElementById('eodTomorrowForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('eodTomorrowTitle').value.trim();
+        if (!title) return;
+        state.tasks.unshift({
+          id: uid('t'), title, notes: '', dueDate: getLocalDateStr(1),
+          reminderTime: document.getElementById('eodTomorrowTime').value || '',
+          priority: document.getElementById('eodTomorrowPrio').value,
+          category: 'Personal', estimate: '', recur: 'None', completed: false, completedDate: '', notified: false, subtasks: []
+        });
+        saveState();
+        document.getElementById('eodTomorrowTitle').value = '';
+        document.getElementById('eodTomorrowTime').value = '';
+        showToast('Added to tomorrow\'s queue.');
+        renderEod();
+      });
+      document.getElementById('eodTomorrowQueue').addEventListener('click', e => {
+        const delId = e.target.getAttribute('data-delete-task');
+        if (delId) { state.tasks = state.tasks.filter(x => x.id !== delId); saveState(); renderEod(); }
+      });
+      document.querySelectorAll('#moodSelector .mood-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedMood = btn.dataset.mood;
+          document.querySelectorAll('#moodSelector .mood-btn').forEach(b => {
+            b.className = b === btn ? 'mood-btn btn-primary py-2 rounded-lg text-xs font-semibold' : 'mood-btn btn-ghost py-2 rounded-lg text-xs font-semibold';
+          });
+        });
+      });
+      document.getElementById('completeDayBtn').addEventListener('click', () => {
+        const today = getLocalDateStr(0);
+        const tomorrow = getLocalDateStr(1);
+        const note = document.getElementById('eodReflectionInput').value.trim();
+        const completedCount = state.tasks.filter(t => t.completed && (t.completedDate === today || t.dueDate === today)).length;
+        const rolledCount = state.tasks.filter(t => !t.completed && t.dueDate === tomorrow).length;
+        const idx = state.eodLogs.findIndex(l => l.date === today);
+        const entry = { date: today, mood: selectedMood, note, completedCount, rolledCount, focusMins: state.focusMinutesToday || 0 };
+        if (idx >= 0) state.eodLogs[idx] = entry;
+        else { state.eodLogs.unshift(entry); state.streak += 1; }
+        saveState();
+        document.getElementById('eodReflectionInput').value = '';
+        showToast('Day wrapped up and logged!');
+        renderEod();
+      });
+      document.getElementById('copyGeminiSyncBtn').addEventListener('click', copyGeminiSyncSummary);
+
+      // Sync Modal
+      document.getElementById('openSyncModalBtn').addEventListener('click', () => document.getElementById('syncModal').classList.remove('hidden'));
+      document.getElementById('closeSyncModal').addEventListener('click', () => document.getElementById('syncModal').classList.add('hidden'));
+      document.getElementById('modalCopyGeminiBtn').addEventListener('click', () => { copyGeminiSyncSummary(); document.getElementById('syncModal').classList.add('hidden'); });
+      document.getElementById('modalExportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dayledger_backup_${getLocalDateStr(0)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON backup downloaded.');
+      });
+      document.getElementById('importJsonInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const p = JSON.parse(reader.result);
+            if (p && Array.isArray(p.tasks)) {
+              state = { ...createStarterState(), ...p };
+              saveState();
+              applyTheme();
+              applySoundIcon();
+              switchView(currentView);
+              showToast('Backup restored.');
+              document.getElementById('syncModal').classList.add('hidden');
+            } else showToast('Invalid backup file.');
+          } catch (err) { showToast('Could not parse JSON.'); }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+      document.getElementById('resetBlankBtn').addEventListener('click', () => {
+        state.tasks = []; state.habits = []; state.milestones = []; state.eodLogs = []; state.streak = 0; state.focusMinutesToday = 0;
+        saveState();
+        switchView(currentView);
+        document.getElementById('syncModal').classList.add('hidden');
+        showToast('Cleared starter items to a clean slate.');
+      });
+
+      // Boot
+      document.getElementById('taskDateInput').value = getLocalDateStr(0);
+      applyTheme();
+      applySoundIcon();
+      updateClock();
+      renderOverview();
+      checkReminders();
+      setInterval(updateClock, 30000);
+      setInterval(checkReminders, 10000);
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
