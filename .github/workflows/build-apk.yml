@@ -80,11 +80,14 @@ jobs:
           KS_FILE="$RUNNER_TEMP/dayledger-release.jks"
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "Using repository secret keystore."
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$KS_FILE"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KS_FILE"
+            CLEAN_KS_PASS="$(printf '%s' "$KEYSTORE_PASSWORD" | xargs)"
+            CLEAN_ALIAS="$(printf '%s' "$KEY_ALIAS" | xargs)"
+            CLEAN_KEY_PASS="$(printf '%s' "$KEY_PASSWORD" | xargs)"
             echo "KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
-            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$CLEAN_KS_PASS" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$CLEAN_ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$CLEAN_KEY_PASS" >> "$GITHUB_ENV"
           else
             echo "No KEYSTORE_BASE64 secret found; generating temporary release keystore so APK is signed and installable."
             keytool -genkeypair -v \
