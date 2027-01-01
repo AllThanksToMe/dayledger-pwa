@@ -40,6 +40,16 @@
       --accent: #14b8a6;
       --accent-hover: #2dd4bf;
       --accent-soft: #134e4a;
+      color-scheme: dark;
+    }
+    select.field option {
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    html.dark select.field option {
+      background-color: #111827;
+      color: #f8fafc;
+    }
       --danger: #f87171;
       --warning: #fbbf24;
       --success: #34d399;
@@ -765,11 +775,11 @@
         </div>
         <div>
           <label for="profileFocusInput" class="block text-xs font-semibold mb-1">Main focus</label>
-          <select id="profileFocusInput" class="field w-full px-3 py-2 rounded-lg text-sm">
-            <option value="Work &amp; Business">Work &amp; Business</option>
-            <option value="Study &amp; Exams">Study &amp; Exams</option>
-            <option value="Personal &amp; Daily">Personal &amp; Daily</option>
-            <option value="Health &amp; Fitness">Health &amp; Fitness</option>
+          <select id="profileFocusInput" class="field w-full px-3 py-2 rounded-lg text-sm bg-[var(--bg-surface)] text-[var(--text-primary)]">
+            <option value="Work & Business">Work &amp; Business</option>
+            <option value="Study & Exams">Study &amp; Exams</option>
+            <option value="Personal & Daily">Personal &amp; Daily</option>
+            <option value="Health & Fitness">Health &amp; Fitness</option>
             <option value="Custom">Custom</option>
           </select>
         </div>
