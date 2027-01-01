@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dayledger-pro-v7';
+const CACHE_NAME = 'dayledger-pro-v8';
 const ASSETS = [
   './',
   './index.html',

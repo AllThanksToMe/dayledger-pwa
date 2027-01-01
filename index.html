@@ -744,6 +744,24 @@
         <button type="button" id="modalCopyGeminiBtn" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">Copy tasks &amp; plan for Gemini</button>
         <button type="button" id="modalExportJsonBtn" class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold">Download JSON backup</button>
         <button type="button" id="modalExportIcsBtn" class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold">Export to Google Calendar (.ics)</button>
+        <div class="rounded-xl border border-[var(--border-line)] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] uppercase tracking-wider text-muted font-semibold">PC ↔ Phone Cloud Sync</div>
+            <span id="cloudSyncStatus" class="text-[11px] text-muted">Not connected</span>
+          </div>
+          <input id="cloudSyncUrl" type="url" placeholder="Firebase RTDB URL (https://...firebaseio.com)" class="field w-full px-2.5 py-1.5 rounded-lg text-xs" />
+          <div class="flex gap-2">
+            <input id="cloudSyncCode" type="text" maxlength="48" placeholder="Private Sync Code (same on PC &amp; phone)" class="field flex-1 px-2.5 py-1.5 rounded-lg text-xs" />
+            <label class="flex items-center gap-1.5 text-[11px] text-muted shrink-0 cursor-pointer">
+              <input id="cloudAutoSync" type="checkbox" class="accent-[var(--accent)]" />
+              Auto
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="cloudPushBtn" class="btn-primary py-1.5 rounded-lg text-xs font-semibold">Push to Cloud</button>
+            <button type="button" id="cloudPullBtn" class="btn-ghost py-1.5 rounded-lg text-xs font-semibold">Pull from Cloud</button>
+          </div>
+        </div>
         <label class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold text-center block cursor-pointer">
           Import JSON backup
           <input type="file" id="importJsonInput" accept=".json" class="hidden" />
@@ -945,6 +963,7 @@
             localStorage.setItem('dayledger_user_state_' + window.__dlActiveProfileId, JSON.stringify(state));
           }
         } catch (e) {}
+        if (window.__dlScheduleCloudPush) window.__dlScheduleCloudPush();
       }
 
       let state = loadState();
@@ -2324,6 +2343,137 @@
         document.getElementById('profileModal').classList.add('hidden');
         showToast(`Welcome, ${name}! Your personal DayLedger is ready.`);
       });
+
+      // Automatic PC <-> Phone Cloud Sync via Firebase RTDB REST API (Sync Code)
+      const CLOUD_CFG_KEY = 'dayledger_cloud_sync_v1';
+      let cloudPushTimer = null;
+      function loadCloudCfg() {
+        try {
+          const r = localStorage.getItem(CLOUD_CFG_KEY);
+          if (r) return JSON.parse(r);
+        } catch (e) {}
+        return { url: '', code: '', auto: false };
+      }
+      function saveCloudCfg(cfg) {
+        try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      }
+      function getCloudEndpoint(cfg) {
+        const base = String(cfg.url || '').trim().replace(/\/+$/, '');
+        const code = String(cfg.code || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!base || !code || !/^https:\/\//i.test(base)) return '';
+        return `${base}/dayledger_sync/${encodeURIComponent(code)}.json`;
+      }
+      function setCloudStatus(msg, isErr) {
+        const el = document.getElementById('cloudSyncStatus');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isErr ? 'var(--danger)' : 'var(--accent)';
+      }
+      function readCloudInputs() {
+        const cfg = {
+          url: (document.getElementById('cloudSyncUrl').value || '').trim(),
+          code: (document.getElementById('cloudSyncCode').value || '').trim(),
+          auto: !!document.getElementById('cloudAutoSync').checked
+        };
+        saveCloudCfg(cfg);
+        return cfg;
+      }
+      async function cloudPush(silent) {
+        const cfg = loadCloudCfg();
+        const endpoint = getCloudEndpoint(cfg);
+        if (!endpoint) {
+          if (!silent) showToast('Enter a valid https:// Firebase URL and Sync Code.');
+          return;
+        }
+        try {
+          setCloudStatus('Syncing…');
+          const payload = {
+            updatedAt: Date.now(),
+            profile: window.__dlGetActiveProfile ? window.__dlGetActiveProfile() : null,
+            state
+          };
+          const resp = await fetch(endpoint, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setCloudStatus('Synced ' + t);
+          if (!silent) showToast('Pushed to cloud! Pull on your other device.');
+        } catch (err) {
+          setCloudStatus('Sync failed', true);
+          if (!silent) showToast('Cloud push failed: ' + err.message);
+        }
+      }
+      async function cloudPull(silent) {
+        const cfg = loadCloudCfg();
+        const endpoint = getCloudEndpoint(cfg);
+        if (!endpoint) {
+          if (!silent) showToast('Enter a valid https:// Firebase URL and Sync Code.');
+          return;
+        }
+        try {
+          setCloudStatus('Pulling…');
+          const resp = await fetch(endpoint, { cache: 'no-store' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          if (!data || !data.state || !Array.isArray(data.state.tasks)) {
+            if (!silent) showToast('No data found for this Sync Code yet.');
+            setCloudStatus('Empty code');
+            return;
+          }
+          state = data.state;
+          if (data.profile && data.profile.id) {
+            const exists = profilesStore.profiles.find(p => p.id === data.profile.id);
+            if (!exists) profilesStore.profiles.push(data.profile);
+            profilesStore.activeId = data.profile.id;
+            window.__dlActiveProfileId = data.profile.id;
+            saveProfilesStore(profilesStore);
+          }
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          try {
+            if (window.__dlActiveProfileId) {
+              localStorage.setItem('dayledger_user_state_' + window.__dlActiveProfileId, JSON.stringify(state));
+            }
+          } catch (e) {}
+          applyTheme();
+          applySoundIcon();
+          updateActiveProfileUI();
+          switchView(currentView);
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setCloudStatus('Pulled ' + t);
+          if (!silent) showToast('Synced latest data from cloud!');
+        } catch (err) {
+          setCloudStatus('Pull failed', true);
+          if (!silent) showToast('Cloud pull failed: ' + err.message);
+        }
+      }
+      window.__dlScheduleCloudPush = () => {
+        const cfg = loadCloudCfg();
+        if (!cfg.auto || !getCloudEndpoint(cfg)) return;
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = setTimeout(() => cloudPush(true), 1200);
+      };
+      (function initCloudSyncUI() {
+        const cfg = loadCloudCfg();
+        const urlEl = document.getElementById('cloudSyncUrl');
+        const codeEl = document.getElementById('cloudSyncCode');
+        const autoEl = document.getElementById('cloudAutoSync');
+        if (urlEl) urlEl.value = cfg.url || '';
+        if (codeEl) codeEl.value = cfg.code || '';
+        if (autoEl) autoEl.checked = !!cfg.auto;
+        ['cloudSyncUrl', 'cloudSyncCode', 'cloudAutoSync'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('change', readCloudInputs);
+        });
+        document.getElementById('cloudPushBtn').addEventListener('click', () => { readCloudInputs(); cloudPush(false); });
+        document.getElementById('cloudPullBtn').addEventListener('click', () => { readCloudInputs(); cloudPull(false); });
+        if (cfg.auto && getCloudEndpoint(cfg)) {
+          setCloudStatus('Auto-sync on');
+          setTimeout(() => cloudPull(true), 800);
+        }
+      })();
 
       // Boot
       document.getElementById('taskDateInput').value = getLocalDateStr(0);
