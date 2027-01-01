@@ -252,19 +252,25 @@ public class MainActivity extends AppCompatActivity {
                 + "  }"
                 + "  return origClick.apply(this, arguments);"
                 + "};"
-                // Widget sync bridge (mirror DayLedger state into Android SharedPreferences)
+                // Widget & profile sync bridge (mirror DayLedger state & user profiles into Android SharedPreferences)
                 + "var DL_KEY = 'dayledger_tasks_pro_v3';"
+                + "var DL_PROFS = 'dayledger_profiles_v1';"
                 + "var origSetItem = Storage.prototype.setItem;"
                 + "Storage.prototype.setItem = function(k, v){"
                 + "  origSetItem.apply(this, arguments);"
-                + "  if(this===window.localStorage && k===DL_KEY && window.AndroidBridge && window.AndroidBridge.syncState){"
-                + "    try { window.AndroidBridge.syncState(String(v)); } catch(e){}"
+                + "  if(this===window.localStorage && window.AndroidBridge){"
+                + "    if(k===DL_KEY && window.AndroidBridge.syncState){ try { window.AndroidBridge.syncState(String(v)); } catch(e){} }"
+                + "    if((k===DL_PROFS || (k && k.indexOf('dayledger_user_state_')===0)) && window.AndroidBridge.saveKv){ try { window.AndroidBridge.saveKv(String(k), String(v)); } catch(e){} }"
                 + "  }"
                 + "};"
                 + "try {"
                 + "  var initVal = window.localStorage.getItem(DL_KEY);"
                 + "  if(initVal && window.AndroidBridge && window.AndroidBridge.syncState){"
                 + "    window.AndroidBridge.syncState(String(initVal));"
+                + "  }"
+                + "  if(!window.localStorage.getItem(DL_PROFS) && window.AndroidBridge && window.AndroidBridge.loadKv){"
+                + "    var restoredProfs = window.AndroidBridge.loadKv(DL_PROFS);"
+                + "    if(restoredProfs){ origSetItem.call(window.localStorage, DL_PROFS, restoredProfs); }"
                 + "  }"
                 + "} catch(e){}"
                 // Inject 'Check for App Update' button right above #resetBlankBtn in Backup modal
@@ -388,6 +394,22 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void syncState(String json) {
             WidgetStore.saveStateJson(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public void saveKv(String key, String value) {
+            if (key == null || value == null) return;
+            getSharedPreferences("dayledger_user_backup", MODE_PRIVATE)
+                    .edit()
+                    .putString(key, value)
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public String loadKv(String key) {
+            if (key == null) return "";
+            return getSharedPreferences("dayledger_user_backup", MODE_PRIVATE)
+                    .getString(key, "");
         }
 
         @JavascriptInterface

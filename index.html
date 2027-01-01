@@ -724,6 +724,13 @@
         Copy your task &amp; reminder summary to sync directly with Gemini and Google Tasks, export a full JSON backup, or clear starter items.
       </p>
       <div class="space-y-2.5">
+        <div class="rounded-xl border border-[var(--border-line)] p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[11px] uppercase tracking-wider text-muted font-semibold">Active User Profile</div>
+            <div id="syncActiveProfileLabel" class="text-sm font-bold truncate">Personal Workspace</div>
+          </div>
+          <button type="button" id="openProfileModalBtn" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0">Profiles</button>
+        </div>
         <button type="button" id="modalCopyGeminiBtn" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">Copy tasks &amp; plan for Gemini</button>
         <button type="button" id="modalExportJsonBtn" class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold">Download JSON backup</button>
         <label class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold text-center block cursor-pointer">
@@ -732,6 +739,58 @@
         </label>
         <button type="button" id="resetBlankBtn" class="w-full py-2 rounded-lg text-xs font-semibold border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40">Reset starter items to blank</button>
       </div>
+    </div>
+  </div>
+
+  <!-- User Profile / Multi-Account Modal -->
+  <div id="profileModal" class="hidden fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+    <div class="surface rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="profileModalTitle" class="text-base font-bold">Set up your DayLedger</h3>
+          <p id="profileModalSub" class="text-xs text-muted">Your data is saved separately for your profile on this device.</p>
+        </div>
+        <button type="button" id="closeProfileModal" class="text-muted hover:text-[var(--text-primary)] text-sm font-semibold">Close</button>
+      </div>
+
+      <div id="savedProfilesWrap" class="hidden space-y-2">
+        <div class="text-[11px] uppercase tracking-wider text-muted font-semibold">Saved Profiles</div>
+        <div id="savedProfilesList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <form id="profileForm" class="space-y-3">
+        <div>
+          <label for="profileNameInput" class="block text-xs font-semibold mb-1">Your name</label>
+          <input id="profileNameInput" type="text" maxlength="40" placeholder="e.g., Priya, Alex, Rohan" class="field w-full px-3 py-2 rounded-lg text-sm" required />
+        </div>
+        <div>
+          <label for="profileFocusInput" class="block text-xs font-semibold mb-1">Main focus</label>
+          <select id="profileFocusInput" class="field w-full px-3 py-2 rounded-lg text-sm">
+            <option value="Work &amp; Business">Work &amp; Business</option>
+            <option value="Study &amp; Exams">Study &amp; Exams</option>
+            <option value="Personal &amp; Daily">Personal &amp; Daily</option>
+            <option value="Health &amp; Fitness">Health &amp; Fitness</option>
+            <option value="Custom">Custom</option>
+          </select>
+        </div>
+        <div id="profileStartModeWrap">
+          <div class="block text-xs font-semibold mb-1">Start with</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="field flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+              <input type="radio" name="profileStartMode" value="blank" checked />
+              <span>Fresh blank slate</span>
+            </label>
+            <label class="field flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer">
+              <input type="radio" name="profileStartMode" value="starter" />
+              <span>Starter examples</span>
+            </label>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" id="profileSaveBtn" class="btn-primary flex-1 py-2.5 rounded-lg text-xs font-semibold">Save &amp; open my DayLedger</button>
+          <button type="button" id="profileCancelBtn" class="hidden btn-ghost px-4 py-2.5 rounded-lg text-xs font-semibold">Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -870,6 +929,11 @@
 
       function saveState() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        try {
+          if (window.__dlActiveProfileId) {
+            localStorage.setItem('dayledger_user_state_' + window.__dlActiveProfileId, JSON.stringify(state));
+          }
+        } catch (e) {}
       }
 
       let state = loadState();
@@ -980,7 +1044,9 @@
           weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
         });
         const hr = now.getHours();
-        document.getElementById('ovGreeting').textContent = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+        const baseGreet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+        const activeProf = window.__dlGetActiveProfile ? window.__dlGetActiveProfile() : null;
+        document.getElementById('ovGreeting').textContent = (activeProf && activeProf.name) ? `${baseGreet}, ${activeProf.name}` : baseGreet;
       }
 
       function checkReminders() {
@@ -2002,13 +2068,184 @@
         showToast('Cleared starter items to a clean slate.');
       });
 
+      // Multi-user consumer profiles (each user has isolated local data & personalized greeting)
+      const PROFILES_KEY = 'dayledger_profiles_v1';
+      function loadProfilesStore() {
+        try {
+          const raw = localStorage.getItem(PROFILES_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.profiles)) return p;
+          }
+        } catch (e) {}
+        return { activeId: '', profiles: [] };
+      }
+      function saveProfilesStore(store) {
+        try { localStorage.setItem(PROFILES_KEY, JSON.stringify(store)); } catch (e) {}
+      }
+      let profilesStore = loadProfilesStore();
+      window.__dlActiveProfileId = profilesStore.activeId || '';
+      window.__dlGetActiveProfile = () => profilesStore.profiles.find(p => p.id === profilesStore.activeId) || null;
+
+      function createBlankUserState() {
+        const base = createStarterState();
+        base.tasks = [];
+        base.habits = [];
+        base.milestones = [];
+        base.eodLogs = [];
+        base.streak = 0;
+        base.focusMinutesToday = 0;
+        return base;
+      }
+
+      function updateActiveProfileUI() {
+        const ap = window.__dlGetActiveProfile();
+        const lbl = document.getElementById('syncActiveProfileLabel');
+        if (lbl) {
+          lbl.textContent = ap ? `${ap.name}${ap.focus ? ' · ' + ap.focus : ''}` : 'Not set up yet';
+        }
+        updateClock();
+      }
+
+      function switchToProfile(profileId) {
+        const target = profilesStore.profiles.find(p => p.id === profileId);
+        if (!target) return;
+        // Persist current user's state first
+        saveState();
+        profilesStore.activeId = target.id;
+        window.__dlActiveProfileId = target.id;
+        saveProfilesStore(profilesStore);
+        try {
+          const raw = localStorage.getItem('dayledger_user_state_' + target.id);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tasks)) {
+              state = parsed;
+            }
+          } else {
+            state = createBlankUserState();
+          }
+        } catch (e) {
+          state = createBlankUserState();
+        }
+        saveState();
+        applyTheme();
+        applySoundIcon();
+        updateActiveProfileUI();
+        switchView(currentView);
+        showToast(`Switched to ${target.name}'s DayLedger`);
+      }
+
+      function renderProfilesList() {
+        const wrap = document.getElementById('savedProfilesWrap');
+        const list = document.getElementById('savedProfilesList');
+        if (!wrap || !list) return;
+        if (!profilesStore.profiles.length) {
+          wrap.classList.add('hidden');
+          list.innerHTML = '';
+          return;
+        }
+        wrap.classList.remove('hidden');
+        list.innerHTML = profilesStore.profiles.map(p => {
+          const isActive = p.id === profilesStore.activeId;
+          return `<div class="rounded-lg border ${isActive ? 'border-teal-500 bg-teal-500/10' : 'border-[var(--border-line)]'} px-3 py-2 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${escapeHtml(p.name)} ${isActive ? '<span class="text-teal-500">(Active)</span>' : ''}</div>
+              <div class="text-[11px] text-muted truncate">${escapeHtml(p.focus || 'Personal')}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isActive ? '' : `<button type="button" data-switch-profile="${escapeHtml(p.id)}" class="btn-ghost px-2.5 py-1 rounded text-[11px] font-semibold">Switch</button>`}
+              ${profilesStore.profiles.length > 1 ? `<button type="button" data-delete-profile="${escapeHtml(p.id)}" class="px-2 py-1 rounded text-[11px] font-semibold text-red-500 hover:bg-red-500/10">Delete</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        list.querySelectorAll('[data-switch-profile]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            switchToProfile(btn.getAttribute('data-switch-profile'));
+            document.getElementById('profileModal').classList.add('hidden');
+          });
+        });
+        list.querySelectorAll('[data-delete-profile]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const delId = btn.getAttribute('data-delete-profile');
+            if (profilesStore.profiles.length <= 1) return;
+            profilesStore.profiles = profilesStore.profiles.filter(p => p.id !== delId);
+            try { localStorage.removeItem('dayledger_user_state_' + delId); } catch (e) {}
+            if (profilesStore.activeId === delId) {
+              const fallback = profilesStore.profiles[0];
+              profilesStore.activeId = fallback.id;
+              saveProfilesStore(profilesStore);
+              switchToProfile(fallback.id);
+            } else {
+              saveProfilesStore(profilesStore);
+            }
+            renderProfilesList();
+            updateActiveProfileUI();
+          });
+        });
+      }
+
+      function openProfileModal(isFirstRun) {
+        const modal = document.getElementById('profileModal');
+        const closeBtn = document.getElementById('closeProfileModal');
+        const title = document.getElementById('profileModalTitle');
+        const sub = document.getElementById('profileModalSub');
+        const nameInp = document.getElementById('profileNameInput');
+        const saveBtn = document.getElementById('profileSaveBtn');
+        title.textContent = isFirstRun ? 'Welcome to DayLedger' : 'User Profiles & Personal Data';
+        sub.textContent = isFirstRun
+          ? 'Create your personal workspace so your tasks and reminders are saved uniquely for you.'
+          : 'Switch between separate user accounts or create a new personal workspace.';
+        saveBtn.textContent = isFirstRun ? 'Start my DayLedger' : 'Create new profile';
+        nameInp.value = '';
+        closeBtn.classList.toggle('hidden', !!isFirstRun);
+        renderProfilesList();
+        modal.classList.remove('hidden');
+        setTimeout(() => nameInp.focus(), 60);
+      }
+
+      document.getElementById('openProfileModalBtn').addEventListener('click', () => {
+        document.getElementById('syncModal').classList.add('hidden');
+        openProfileModal(false);
+      });
+      document.getElementById('closeProfileModal').addEventListener('click', () => {
+        document.getElementById('profileModal').classList.add('hidden');
+      });
+      document.getElementById('profileForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = (document.getElementById('profileNameInput').value || '').trim();
+        if (!name) return;
+        const focus = document.getElementById('profileFocusInput').value || 'Personal & Daily';
+        const modeEl = document.querySelector('input[name="profileStartMode"]:checked');
+        const startMode = modeEl ? modeEl.value : 'blank';
+        const wasEmpty = profilesStore.profiles.length === 0;
+        const newProf = { id: uid('u'), name, focus, createdAt: Date.now() };
+        if (!wasEmpty) saveState();
+        profilesStore.profiles.push(newProf);
+        profilesStore.activeId = newProf.id;
+        window.__dlActiveProfileId = newProf.id;
+        saveProfilesStore(profilesStore);
+        state = startMode === 'starter' ? createStarterState() : createBlankUserState();
+        saveState();
+        applyTheme();
+        applySoundIcon();
+        updateActiveProfileUI();
+        switchView(currentView);
+        document.getElementById('profileModal').classList.add('hidden');
+        showToast(`Welcome, ${name}! Your personal DayLedger is ready.`);
+      });
+
       // Boot
       document.getElementById('taskDateInput').value = getLocalDateStr(0);
       applyTheme();
       applySoundIcon();
+      updateActiveProfileUI();
       updateClock();
       renderOverview();
       checkReminders();
+      if (!profilesStore.profiles.length) {
+        openProfileModal(true);
+      }
       setInterval(updateClock, 30000);
       setInterval(checkReminders, 10000);
     })();
