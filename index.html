@@ -743,6 +743,7 @@
         </div>
         <button type="button" id="modalCopyGeminiBtn" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">Copy tasks &amp; plan for Gemini</button>
         <button type="button" id="modalExportJsonBtn" class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold">Download JSON backup</button>
+        <button type="button" id="modalExportIcsBtn" class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold">Export to Google Calendar (.ics)</button>
         <label class="btn-ghost w-full py-2.5 rounded-lg text-xs font-semibold text-center block cursor-pointer">
           Import JSON backup
           <input type="file" id="importJsonInput" accept=".json" class="hidden" />
@@ -1353,6 +1354,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0 pl-7 sm:pl-0">
+                  ${!t.completed ? `<button type="button" data-gcal-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium" title="Add to Google Calendar">+ Cal</button>` : ''}
                   ${!t.completed ? `<button type="button" data-focus-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Focus</button>` : ''}
                   ${!t.completed && t.dueDate !== tomorrow ? `<button type="button" data-tomorrow-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Tomorrow</button>` : ''}
                   <button type="button" data-edit-task="${t.id}" class="btn-ghost px-2.5 py-1 rounded-md text-xs font-medium">Edit</button>
@@ -1835,6 +1837,12 @@
         if (id) toggleTaskCompletion(id);
       });
       document.getElementById('taskListContainer').addEventListener('click', e => {
+        const gcalId = e.target.getAttribute('data-gcal-task');
+        if (gcalId) {
+          const t = state.tasks.find(x => x.id === gcalId);
+          if (t) openInGoogleCalendar(t);
+          return;
+        }
         const focusId = e.target.getAttribute('data-focus-task');
         if (focusId) {
           const t = state.tasks.find(x => x.id === focusId);
@@ -2039,6 +2047,78 @@
       document.getElementById('openSyncModalBtn').addEventListener('click', () => document.getElementById('syncModal').classList.remove('hidden'));
       document.getElementById('closeSyncModal').addEventListener('click', () => document.getElementById('syncModal').classList.add('hidden'));
       document.getElementById('modalCopyGeminiBtn').addEventListener('click', () => { copyGeminiSyncSummary(); document.getElementById('syncModal').classList.add('hidden'); });
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function openInGoogleCalendar(t) {
+        const dateStr = (t.dueDate || getLocalDateStr(0)).replace(/-/g, '');
+        let datesParam;
+        if (t.reminderTime && /^\d{2}:\d{2}$/.test(t.reminderTime)) {
+          const [hh, mm] = t.reminderTime.split(':').map(Number);
+          const start = `${dateStr}T${pad2(hh)}${pad2(mm)}00`;
+          const endDate = new Date(t.dueDate + 'T' + t.reminderTime + ':00');
+          endDate.setMinutes(endDate.getMinutes() + 30);
+          const end = `${endDate.getFullYear()}${pad2(endDate.getMonth() + 1)}${pad2(endDate.getDate())}T${pad2(endDate.getHours())}${pad2(endDate.getMinutes())}00`;
+          datesParam = `${start}/${end}`;
+        } else {
+          const nextDay = new Date((t.dueDate || getLocalDateStr(0)) + 'T00:00:00');
+          nextDay.setDate(nextDay.getDate() + 1);
+          const nextStr = `${nextDay.getFullYear()}${pad2(nextDay.getMonth() + 1)}${pad2(nextDay.getDate())}`;
+          datesParam = `${dateStr}/${nextStr}`;
+        }
+        const params = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: t.title || 'DayLedger Task',
+          dates: datesParam,
+          details: [t.notes || '', t.category ? `Category: ${t.category}` : '', t.priority ? `Priority: ${t.priority}` : '', 'Added from DayLedger'].filter(Boolean).join('\n')
+        });
+        if (t.recur === 'Daily') params.set('recur', 'RRULE:FREQ=DAILY');
+        else if (t.recur === 'Weekly') params.set('recur', 'RRULE:FREQ=WEEKLY');
+        else if (t.recur === 'Monthly') params.set('recur', 'RRULE:FREQ=MONTHLY');
+        window.open('https://calendar.google.com/calendar/render?' + params.toString(), '_blank', 'noopener');
+        showToast('Opening Google Calendar...');
+      }
+
+      function exportTasksAsIcs() {
+        const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DayLedger//Tasks & Reminders//EN', 'CALSCALE:GREGORIAN'];
+        const active = (state.tasks || []).filter(t => !t.completed);
+        active.forEach(t => {
+          const d = (t.dueDate || getLocalDateStr(0)).replace(/-/g, '');
+          lines.push('BEGIN:VEVENT');
+          lines.push('UID:' + (t.id || uid('ev')) + '@dayledger.app');
+          if (t.reminderTime && /^\d{2}:\d{2}$/.test(t.reminderTime)) {
+            const [hh, mm] = t.reminderTime.split(':').map(Number);
+            const endD = new Date(t.dueDate + 'T' + t.reminderTime + ':00');
+            endD.setMinutes(endD.getMinutes() + 30);
+            lines.push(`DTSTART:${d}T${pad2(hh)}${pad2(mm)}00`);
+            lines.push(`DTEND:${endD.getFullYear()}${pad2(endD.getMonth() + 1)}${pad2(endD.getDate())}T${pad2(endD.getHours())}${pad2(endD.getMinutes())}00`);
+            lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', `DESCRIPTION:${icsEsc(t.title)}`, 'END:VALARM');
+          } else {
+            const nd = new Date((t.dueDate || getLocalDateStr(0)) + 'T00:00:00');
+            nd.setDate(nd.getDate() + 1);
+            lines.push(`DTSTART;VALUE=DATE:${d}`);
+            lines.push(`DTEND;VALUE=DATE:${nd.getFullYear()}${pad2(nd.getMonth() + 1)}${pad2(nd.getDate())}`);
+          }
+          if (t.recur === 'Daily') lines.push('RRULE:FREQ=DAILY');
+          else if (t.recur === 'Weekly') lines.push('RRULE:FREQ=WEEKLY');
+          else if (t.recur === 'Monthly') lines.push('RRULE:FREQ=MONTHLY');
+          lines.push('SUMMARY:' + icsEsc(t.title || 'DayLedger Task'));
+          lines.push('DESCRIPTION:' + icsEsc([t.notes || '', t.category ? `Category: ${t.category}` : '', t.priority ? `Priority: ${t.priority}` : ''].filter(Boolean).join('\n')));
+          lines.push('END:VEVENT');
+        });
+        lines.push('END:VCALENDAR');
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dayledger-calendar-${getLocalDateStr(0)}.ics`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast(`Exported ${active.length} active task(s) to .ics`);
+      }
+      document.getElementById('modalExportIcsBtn').addEventListener('click', exportTasksAsIcs);
+
       document.getElementById('modalExportJsonBtn').addEventListener('click', () => {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
