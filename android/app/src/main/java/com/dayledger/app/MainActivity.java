@@ -204,6 +204,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            applyPendingWidgetToggles(webView);
+        }
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         if (webView != null) {
@@ -243,6 +251,49 @@ public class MainActivity extends AppCompatActivity {
                 + "  }"
                 + "  return origClick.apply(this, arguments);"
                 + "};"
+                // Widget sync bridge (mirror DayLedger state into Android SharedPreferences)
+                + "var DL_KEY = 'dayledger_tasks_pro_v3';"
+                + "var origSetItem = Storage.prototype.setItem;"
+                + "Storage.prototype.setItem = function(k, v){"
+                + "  origSetItem.apply(this, arguments);"
+                + "  if(this===window.localStorage && k===DL_KEY && window.AndroidBridge && window.AndroidBridge.syncState){"
+                + "    try { window.AndroidBridge.syncState(String(v)); } catch(e){}"
+                + "  }"
+                + "};"
+                + "try {"
+                + "  var initVal = window.localStorage.getItem(DL_KEY);"
+                + "  if(initVal && window.AndroidBridge && window.AndroidBridge.syncState){"
+                + "    window.AndroidBridge.syncState(String(initVal));"
+                + "  }"
+                + "} catch(e){}"
+                + "})();";
+        view.evaluateJavascript(js, null);
+        applyPendingWidgetToggles(view);
+    }
+
+    private void applyPendingWidgetToggles(WebView view) {
+        String pendingJson = WidgetStore.consumePendingTogglesJson(this);
+        if (pendingJson == null || "[]".equals(pendingJson)) return;
+        String safeJs = pendingJson.replace("\\", "\\\\").replace("'", "\\'");
+        String js = "(function(){"
+                + "try {"
+                + "  var toggles = JSON.parse('" + safeJs + "');"
+                + "  if(!toggles || !toggles.length) return;"
+                + "  var key = 'dayledger_tasks_pro_v3';"
+                + "  var raw = localStorage.getItem(key);"
+                + "  if(!raw) return;"
+                + "  var data = JSON.parse(raw);"
+                + "  if(!data || !Array.isArray(data.tasks)) return;"
+                + "  var changed = false;"
+                + "  toggles.forEach(function(tg){"
+                + "    var t = data.tasks.find(function(x){ return x.id === tg.id; });"
+                + "    if(t){ t.completed = !!tg.completed; t.completedDate = tg.completedDate || ''; changed = true; }"
+                + "  });"
+                + "  if(changed){"
+                + "    localStorage.setItem(key, JSON.stringify(data));"
+                + "    location.reload();"
+                + "  }"
+                + "} catch(e){}"
                 + "})();";
         view.evaluateJavascript(js, null);
     }
@@ -315,6 +366,11 @@ public class MainActivity extends AppCompatActivity {
                 } catch (SecurityException ignored) {
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void syncState(String json) {
+            WidgetStore.saveStateJson(MainActivity.this, json);
         }
 
         @JavascriptInterface

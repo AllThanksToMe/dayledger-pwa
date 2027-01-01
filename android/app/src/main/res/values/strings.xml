@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">DayLedger</string>
+    <string name="widget_planned_work_desc">Pin an individual DayLedger planned work item with live status and Done toggle.</string>
 </resources>

@@ -27,6 +27,29 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".PlannedWorkWidgetConfigActivity"
+            android:exported="true"
+            android:label="Pin Planned Work"
+            android:theme="@style/Theme.DayLedger">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".PlannedWorkWidgetProvider"
+            android:exported="true"
+            android:label="DayLedger Planned Work">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.dayledger.app.ACTION_TOGGLE_TASK" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/planned_work_widget_info" />
+        </receiver>
+
     </application>
 
 </manifest>
