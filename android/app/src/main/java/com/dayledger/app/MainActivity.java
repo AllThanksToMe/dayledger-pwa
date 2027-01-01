@@ -200,6 +200,7 @@ public class MainActivity extends AppCompatActivity {
             webView.restoreState(savedInstanceState);
         } else {
             webView.loadUrl(START_URL);
+            AppUpdater.checkForUpdate(this, true);
         }
     }
 
@@ -264,6 +265,22 @@ public class MainActivity extends AppCompatActivity {
                 + "  var initVal = window.localStorage.getItem(DL_KEY);"
                 + "  if(initVal && window.AndroidBridge && window.AndroidBridge.syncState){"
                 + "    window.AndroidBridge.syncState(String(initVal));"
+                + "  }"
+                + "} catch(e){}"
+                // Inject 'Check for App Update' button right above #resetBlankBtn in Backup modal
+                + "try {"
+                + "  var resetBtn = document.getElementById('resetBlankBtn');"
+                + "  if(resetBtn && !document.getElementById('dlCheckUpdateBtn') && window.AndroidBridge && window.AndroidBridge.checkForUpdates){"
+                + "    var ver = window.AndroidBridge.getAppVersion ? window.AndroidBridge.getAppVersion() : '';"
+                + "    var updBtn = document.createElement('button');"
+                + "    updBtn.type = 'button';"
+                + "    updBtn.id = 'dlCheckUpdateBtn';"
+                + "    updBtn.className = 'w-full py-2.5 rounded-lg text-xs font-semibold text-white text-center block cursor-pointer';"
+                + "    updBtn.style.backgroundColor = '#0d9488';"
+                + "    updBtn.style.marginBottom = '8px';"
+                + "    updBtn.textContent = 'Check for App Update' + (ver ? ' (v' + ver + ')' : '');"
+                + "    updBtn.addEventListener('click', function(){ window.AndroidBridge.checkForUpdates(); });"
+                + "    resetBtn.parentNode.insertBefore(updBtn, resetBtn);"
                 + "  }"
                 + "} catch(e){}"
                 + "})();";
@@ -371,6 +388,16 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void syncState(String json) {
             WidgetStore.saveStateJson(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return AppUpdater.getCurrentVersionName(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void checkForUpdates() {
+            AppUpdater.checkForUpdate(MainActivity.this, false);
         }
 
         @JavascriptInterface

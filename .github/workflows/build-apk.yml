@@ -119,6 +119,15 @@ jobs:
           path: ${{ runner.temp }}/gradle-build.log
           retention-days: 7
 
+      - name: Annotate build error on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle-build.log" ]; then
+            grep -E "FAILURE:|error:|Could not|Exception:|What went wrong" "$RUNNER_TEMP/gradle-build.log" -A 3 | head -n 40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+
       - name: Rename Release APK
         run: |
           APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
@@ -147,6 +156,7 @@ jobs:
             ### Features
             - Bundles the latest DayLedger PWA assets offline (`index.html`, `manifest.json`, `sw.js`, icons)
             - **Per-Planned-Work Home Screen Widgets**: Add a separate widget for each planned work item, see priority/category/time/subtask progress, and tap **Done / Undo** right from your home screen with automatic two-way sync to DayLedger
+            - **In-App GitHub Updater**: Checks `releases/latest` automatically on startup and via **Backup → Check for App Update** to download and install new APKs directly from GitHub
             - Native Android WebView with persistent `localStorage`
             - Native Android notifications bridge for timed reminders (Android 13+ permission support)
             - JSON backup export (`Downloads/`) and import file picker support
