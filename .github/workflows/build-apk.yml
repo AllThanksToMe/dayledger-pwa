@@ -1,0 +1,133 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. v1.0.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync latest PWA assets & icons into Android project
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          cp index.html manifest.json sw.js icon-192.png icon-512.png android/app/src/main/assets/www/
+          cp icon-512.png android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            TAG="${{ github.event.inputs.version }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          CLEAN_VER="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "version_code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KS_FILE="$RUNNER_TEMP/dayledger-release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Using repository secret keystore."
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$KS_FILE"
+            echo "KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "No KEYSTORE_BASE64 secret found; generating temporary release keystore so APK is signed and installable."
+            keytool -genkeypair -v \
+              -keystore "$KS_FILE" \
+              -storepass "dayledger123" \
+              -alias "dayledger" \
+              -keypass "dayledger123" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=DayLedger, OU=Mobile, O=DayLedger, L=Jaipur, S=RJ, C=IN"
+            echo "KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=dayledger123" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=dayledger" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=dayledger123" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed Release APK
+        working-directory: android
+        env:
+          APP_VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+          APP_VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Rename Release APK
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          APK_OUT="DayLedger-${{ steps.ver.outputs.tag }}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          ls -lh "$APK_OUT"
+          echo "APK_OUT=$APK_OUT" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DayLedger-${{ steps.ver.outputs.tag }}-apk
+          path: ${{ env.APK_OUT }}
+          retention-days: 90
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: DayLedger ${{ steps.ver.outputs.tag }}
+          body: |
+            ## DayLedger Android Release (${{ steps.ver.outputs.tag }})
+
+            Install **`${{ env.APK_OUT }}`** on any Android 7.0+ device.
+
+            - Bundles the latest DayLedger PWA assets offline (`index.html`, `manifest.json`, `sw.js`, icons)
+            - Native Android WebView with persistent `localStorage`
+            - Native Android notifications bridge for timed reminders (Android 13+ permission support)
+            - JSON backup export (`Downloads/`) and import file picker support
+            - Dark theme edge-to-edge layout (`#080d18` / `#0d9488`)
+
+            > Tip: To keep the exact same signing key across future updates (for in-place upgrades without uninstalling), add repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+          files: ${{ env.APK_OUT }}
+          make_latest: "true"
